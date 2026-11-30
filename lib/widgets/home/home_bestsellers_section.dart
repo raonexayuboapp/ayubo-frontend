@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../theme/app_theme.dart';
-import '../compact_product_card.dart';
+import 'compact_product_card.dart';
 
 typedef ProductData = Map<String, dynamic>;
 
@@ -24,55 +24,84 @@ class HomeBestSellersSection extends StatelessWidget {
     required this.onViewAll,
   });
 
-  Widget _buildSkeleton(BuildContext context) {
+  double _cardWidth(double availableWidth) {
+    return (availableWidth - 40).clamp(0.0, 560.0).toDouble();
+  }
+
+  double _cardHeight(double width) {
+    return (width / 1.75) + (width < 340 ? 285 : 245);
+  }
+
+  Widget _buildSkeleton(BuildContext context, double width) {
     final isDark = AppTheme.isDark(context);
+
     final shimmerColor = isDark
         ? const Color(0xFF1B2A20)
         : const Color(0xFFE8ECE8);
 
+    final height = _cardHeight(width);
+
     return SizedBox(
-      height: 268,
+      height: height,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         scrollDirection: Axis.horizontal,
         physics: const NeverScrollableScrollPhysics(),
-        itemCount: 3,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
+        itemCount: 2,
+        separatorBuilder: (_, __) => const SizedBox(width: 16),
         itemBuilder: (context, index) {
-          return Container(
-            width: 168,
-            decoration: AppTheme.cardDecoration(context, radius: 16),
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: shimmerColor,
-                      borderRadius: BorderRadius.circular(12),
+          return SizedBox(
+            width: width,
+            child: Container(
+              decoration: AppTheme.cardDecoration(
+                context,
+                radius: 28,
+                hasBorder: true,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 6, child: Container(color: shimmerColor)),
+                  Expanded(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: width * 0.65,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: shimmerColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            width: width * 0.4,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: shimmerColor,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            width: width * 0.45,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: shimmerColor,
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  width: 110,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    color: shimmerColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  width: 70,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: shimmerColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -125,7 +154,6 @@ class HomeBestSellersSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    // If completely empty and not loading or error, hide section gracefully
     if (!loading && error == null && products.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -133,7 +161,6 @@ class HomeBestSellersSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Section Header
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
           child: Row(
@@ -193,29 +220,36 @@ class HomeBestSellersSection extends StatelessWidget {
           ),
         ),
 
-        // Content
-        if (loading)
-          _buildSkeleton(context)
-        else if (error != null)
-          _buildError(context)
-        else
-          SizedBox(
-            height: 268,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              scrollDirection: Axis.horizontal,
-              itemCount: products.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 14),
-              itemBuilder: (context, index) {
-                final product = products[index];
-                return CompactProductCard(
-                  product: product,
-                  user: user,
-                  width: 168,
-                );
-              },
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = _cardWidth(constraints.maxWidth);
+
+            if (loading) {
+              return _buildSkeleton(context, width);
+            }
+
+            if (error != null) {
+              return _buildError(context);
+            }
+
+            return SizedBox(
+              height: _cardHeight(width),
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                scrollDirection: Axis.horizontal,
+                itemCount: products.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (context, index) {
+                  return CompactProductCard(
+                    product: products[index],
+                    user: user,
+                    width: width,
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ],
     );
   }

@@ -495,8 +495,8 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    const Color(0xFF17251E).withValues(alpha: 0.96),
-                    const Color(0xFF17251E).withValues(alpha: 0.78),
+                    const Color(0xFF17251E).withValues(alpha: 0.76),
+                    const Color(0xFF17251E).withValues(alpha: 0.58),
                     const Color(0xFF17251E).withValues(alpha: 0.12),
                   ],
                   stops: const [0, 0.67, 1],

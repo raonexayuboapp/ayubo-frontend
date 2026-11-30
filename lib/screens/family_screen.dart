@@ -618,9 +618,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                const Color(0xFF172C21).withValues(alpha: 0.94),
-                const Color(0xFF263C2D).withValues(alpha: 0.91),
-                const Color(0xFF17251C).withValues(alpha: 0.96),
+                const Color(0xFF172C21).withValues(alpha: 0.68),
+                const Color(0xFF263C2D).withValues(alpha: 0.62),
+                const Color(0xFF17251C).withValues(alpha: 0.78),
               ],
             ),
           ),
