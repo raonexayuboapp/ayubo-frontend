@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../screens/family_screen.dart';
+import '../../screens/gift_vouchers_screen.dart';
 import '../../theme/app_theme.dart';
 
 class HomePromoBanner extends StatelessWidget {
@@ -22,10 +22,7 @@ class HomePromoBanner extends StatelessWidget {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => FamilyScreen(
-                user: user ?? const {},
-                initialSection: 1, // Opens Gift Vouchers section directly
-              ),
+              builder: (_) => GiftVouchersScreen(user: user ?? const {}),
             ),
           );
         },

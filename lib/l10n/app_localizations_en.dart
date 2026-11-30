@@ -9,6 +9,27 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get paypalInstructions =>
+      'Approve in PayPal, then return here and confirm payment. If you cancel in PayPal, you can leave and resume from My Orders.';
+
+  @override
+  String get paypalOpen => 'Open PayPal';
+
+  @override
+  String get paypalConfirm => 'Confirm PayPal payment';
+
+  @override
+  String get paypalApprovalUnavailable =>
+      'PayPal did not provide a valid approval link. Try again to resume this payment.';
+
+  @override
+  String get paypalOpenFailed => 'Could not open PayPal. Please try again.';
+
+  @override
+  String get paypalNotConfirmed =>
+      'Payment is not confirmed yet. If you approved in PayPal, try confirming again.';
+
+  @override
   String get appTitle => 'Ayubo Organics';
 
   @override
@@ -181,10 +202,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shippingAddress => 'Shipping Address';
 
   @override
-  String get billingAddress => 'Billing Address';
+  String get savedAddresses => 'Shipping addresses';
 
   @override
-  String get savedAddresses => 'Delivery Addresses';
+  String get addShippingAddress => 'Add shipping address';
+
+  @override
+  String get editShippingAddress => 'Edit shipping address';
+
+  @override
+  String get selectShippingAddress => 'Select a shipping address.';
+
+  @override
+  String get defaultShippingAddress => 'Use as default shipping address';
 
   @override
   String get addAddress => 'Add New Address';
@@ -224,6 +254,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payPal => 'PayPal';
+
+  @override
+  String get checkoutPaymentProvider => 'Additional Payment Method';
+
+  @override
+  String get checkoutCreditPayment => 'Membership and Voucher Payment';
+
+  @override
+  String get checkoutPaymentCovered =>
+      'Membership credit or vouchers fully cover your order.';
+
+  @override
+  String get checkoutPayWithVouchers => 'Pay with Vouchers';
+
+  @override
+  String get checkoutVoucherMembershipConflict =>
+      'Turn off membership credit to use a voucher.';
+
+  @override
+  String get checkoutPayPalUnavailable =>
+      'PayPal is unavailable on this shop. You can return to your order in My Orders.';
 
   @override
   String get walletCredit => 'Shopping Credit / Wallet';
@@ -396,22 +447,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'All prices include VAT. The VAT breakdown is shown on your order.';
 
   @override
-  String get payNormally => 'Pay normally';
+  String get payNormally => 'Pay Normally';
 
   @override
-  String get payWithMembership => 'Pay with my membership';
-
-  @override
-  String get sameAsDeliveryAddress => 'Same as the delivery address';
-
-  @override
-  String get defaultBillingAddress => 'My default billing address';
+  String get payWithMembership => 'Pay with Membership';
 
   @override
   String get addDeliveryAddress => 'Add delivery address';
-
-  @override
-  String get addBillingAddress => 'Add billing address';
 
   @override
   String get voucherCode => 'Voucher code';
@@ -943,6 +985,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get adminImages => 'Images';
 
   @override
+  String get adminCategoryImage => 'Category image';
+
+  @override
+  String get adminCategoryChooseImage => 'Choose image';
+
+  @override
+  String get adminCategoryReplaceImage => 'Replace image';
+
+  @override
+  String get adminCategoryRemoveImage => 'Remove image';
+
+  @override
+  String get adminCategoryImageTypes =>
+      'Only JPEG, PNG and WebP images are allowed.';
+
+  @override
+  String get adminCategoryImageFailed => 'The image could not be uploaded.';
+
+  @override
+  String get adminCategoryImageUnavailable => 'Choose an available image.';
+
+  @override
   String get adminStock => 'Stock';
 
   @override
@@ -1393,4 +1457,128 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adminMakeMain => 'Make main';
+
+  @override
+  String get navGiftVouchers => 'Gift Vouchers';
+
+  @override
+  String get giftVouchersSubtitle => 'Share the gift of natural wellness.';
+
+  @override
+  String get giftVoucherHeroTitle => 'A Thoughtful Gift for Every Occasion';
+
+  @override
+  String get giftVoucherHeroBody =>
+      'Let your loved ones choose their favourite Ayubo Organics products at their own pace.';
+
+  @override
+  String get exploreGiftVouchers => 'Explore Gift Vouchers';
+
+  @override
+  String get myVouchersWalletTitle => 'My Vouchers & Wallet';
+
+  @override
+  String get myVouchersWalletDesc =>
+      'View your available vouchers, check their balances and manage your gift credits.';
+
+  @override
+  String get viewMyVouchers => 'View My Vouchers';
+
+  @override
+  String get myVouchersAuthTitle => 'My Vouchers & Wallet';
+
+  @override
+  String get myVouchersAuthMessage =>
+      'Sign in or create an account to view your vouchers and balances.';
+
+  @override
+  String get chooseGiftVoucherTitle => 'Choose Your Gift Voucher';
+
+  @override
+  String get chooseGiftVoucherDesc =>
+      'Select a voucher amount suitable for your recipient.';
+
+  @override
+  String get selectVoucher => 'Select Voucher';
+
+  @override
+  String get howItWorksTitle => 'How It Works';
+
+  @override
+  String get howItWorksStep1Title => 'Choose a Voucher';
+
+  @override
+  String get howItWorksStep1Desc => 'Select the gift voucher amount you want.';
+
+  @override
+  String get howItWorksStep2Title => 'Add to Cart';
+
+  @override
+  String get howItWorksStep2Desc =>
+      'Add your selected voucher to your shopping cart.';
+
+  @override
+  String get howItWorksStep3Title => 'Complete Your Purchase';
+
+  @override
+  String get howItWorksStep3Desc =>
+      'Proceed through the existing checkout process.';
+
+  @override
+  String get whyAyuboVoucherTitle => 'Why Choose an Ayubo Gift Voucher?';
+
+  @override
+  String get whyAyuboBenefit1 => 'A thoughtful gift for wellness lovers';
+
+  @override
+  String get whyAyuboBenefit2 => 'Flexible voucher amounts';
+
+  @override
+  String get whyAyuboBenefit3 => 'A convenient way to share natural products';
+
+  @override
+  String get whyAyuboBenefit4 => 'A simple purchasing experience';
+
+  @override
+  String get giftVoucherClosingTitle =>
+      'Make someone\'s day a little more natural.';
+
+  @override
+  String get giftVoucherHighlights =>
+      'Instant email delivery · 0% VAT · Never expires';
+
+  @override
+  String get giftVoucherInfoBody =>
+      'Sent digitally to your inbox after payment. No shipping fees, 0% VAT, and valid on all organic store products.';
+
+  @override
+  String get noVoucherAmounts => 'No voucher denominations available.';
+
+  @override
+  String get voucherLoadError => 'Unable to load gift vouchers.';
+
+  @override
+  String get voucherCardTag => 'GIFT CARD';
+
+  @override
+  String get purchaseGiftVoucherTitle => 'Purchase Gift Voucher';
+
+  @override
+  String purchaseGiftVoucherMessage(String name) {
+    return 'Sign in or create an account to purchase the $name.';
+  }
+
+  @override
+  String get voucherUnavailable =>
+      'Voucher denomination is currently unavailable.';
+
+  @override
+  String voucherAddedToCartMessage(int quantity, String price) {
+    return 'Added $quantity × $price voucher.';
+  }
+
+  @override
+  String maxVouchersNote(int max) {
+    return 'Max $max per order';
+  }
 }

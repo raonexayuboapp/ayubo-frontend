@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/paypal_payment.dart';
+import '../services/payment_provider.dart';
 import '../utils/money.dart';
 import '../utils/receipt_download.dart';
 import '../widgets/app_header.dart';
@@ -12,7 +17,16 @@ typedef PaymentData = Map<String, dynamic>;
 class PaymentScreen extends StatefulWidget {
   final Map<String, dynamic> order;
   final Map<String, dynamic> user;
-  const PaymentScreen({super.key, required this.order, required this.user});
+  final PaymentData? initialPayment;
+  PaymentProvider get paymentProvider => PaymentProvider.fromOrder(order);
+  final ApiService? api;
+  const PaymentScreen({
+    super.key,
+    required this.order,
+    required this.user,
+    this.initialPayment,
+    this.api,
+  });
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -24,38 +38,64 @@ class _PaymentScreenState extends State<PaymentScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  PayPalPayment? _paypal;
+  bool _approvalOpened = false;
+  bool _providerMismatch = false;
+
+  bool get _providerUnavailable => _providerMismatch;
+
+  ApiService get _api => widget.api ?? ApiService.instance;
+  int get _orderId => (widget.order['id'] as num).toInt();
+  String get _captureScope =>
+      PayPalPayment.scope(ApiService.baseUrl, widget.user['id'], _orderId);
 
   @override
   void initState() {
     super.initState();
-    _start();
+    final initial = widget.initialPayment;
+    if (initial == null) {
+      _start();
+    } else {
+      _data = initial;
+      _paypal = PayPalPayment.fromResponse(initial);
+      _loading = false;
+    }
   }
 
   Future<void> _start() async {
+    if (_busy) return;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final data = await ApiService.instance.payOrder(
-        widget.order['id'] as int,
-      );
+      final data = await _api.payOrder(_orderId);
       if (!mounted) return;
 
       // Check if backend processed immediate payment (e.g. DevGateway simulation or 0-cost payment)
       final action = data['action'] as PaymentData?;
       final payment = data['payment'] as PaymentData?;
+      final provider = widget.order['payment_provider'];
       final isPaid =
           action?['type'] == 'paid' || payment?['status'] == 'succeeded';
+      if (!isPaid &&
+          provider != null &&
+          (payment?['provider'] != provider ||
+              (provider == 'paypal' &&
+                  action?['type'] != PayPalPayment.actionType))) {
+        setState(() {
+          _loading = false;
+          _providerMismatch = true;
+        });
+        return;
+      }
 
       if (isPaid) {
         Map<String, dynamic>? resolvedOrder =
             data['order'] as Map<String, dynamic>?;
         if (resolvedOrder == null) {
           try {
-            resolvedOrder = await ApiService.instance.getOrder(
-              widget.order['id'] as int,
-            );
+            resolvedOrder = await _api.getOrder(widget.order['id'] as int);
           } catch (_) {}
         }
         if (!mounted) return;
@@ -69,18 +109,35 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       setState(() {
         _data = data;
+        _paypal = PayPalPayment.fromResponse(data);
+        _approvalOpened = false;
         _loading = false;
       });
     } on ApiException catch (e) {
       if (!mounted) return;
 
+      if (e.statusCode == 409 &&
+          e.message.toLowerCase().contains('already being processed')) {
+        try {
+          final pending = await PayPalPayment.recover(_captureScope);
+          if (!mounted) return;
+          if (pending != null) {
+            setState(() {
+              _paypal = pending;
+              _loading = false;
+            });
+            return;
+          }
+        } on Exception {
+          // Show the original API error below.
+        }
+      }
+
       // If the order is already paid, fetch the latest order state and show success
       if (e.statusCode == 409 &&
           e.message.toLowerCase().contains('already paid')) {
         try {
-          final updated = await ApiService.instance.getOrder(
-            widget.order['id'] as int,
-          );
+          final updated = await _api.getOrder(widget.order['id'] as int);
           if (!mounted) return;
           setState(() {
             _paidOrder = updated;
@@ -113,9 +170,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _error = null;
     });
     try {
-      final order = await ApiService.instance.devPayment(
-        action[pathKey] as String,
-      );
+      final order = await _api.devPayment(action[pathKey] as String);
       if (!mounted) return;
 
       if (succeeds) {
@@ -137,6 +192,96 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _error = e.message;
       });
     }
+  }
+
+  Future<void> _openPayPal(Uri url) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!mounted) return;
+      setState(() {
+        if (opened) {
+          _approvalOpened = true;
+        } else {
+          _error = AppLocalizations.of(context)?.paypalOpenFailed;
+        }
+      });
+    } on Exception {
+      if (mounted) {
+        setState(() => _error = AppLocalizations.of(context)?.paypalOpenFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _confirmPayPal(PayPalPayment paypal) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await paypal.remember(_captureScope);
+      final order = await paypal.confirm(
+        orderId: _orderId,
+        capture: _api.capturePayPal,
+        refresh: _api.getOrder,
+      );
+      if (!mounted) return;
+      if (order == null) {
+        setState(
+          () => _error = AppLocalizations.of(context)?.paypalNotConfirmed,
+        );
+      } else {
+        setState(() => _paidOrder = order);
+        try {
+          await PayPalPayment.forget(_captureScope);
+        } on Exception {
+          // The verified order is already paid.
+        }
+      }
+    } on Exception {
+      if (mounted) {
+        setState(
+          () => _error = AppLocalizations.of(context)?.paypalNotConfirmed,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  List<Widget> _paypalActions() {
+    final l10n = AppLocalizations.of(context)!;
+    final paypal = _paypal;
+    final approvalUrl = paypal?.approvalUrl;
+    final canConfirm =
+        paypal != null && (paypal.readyToConfirm || _approvalOpened);
+    if (approvalUrl == null && !canConfirm) {
+      return [
+        Text(l10n.paypalApprovalUnavailable),
+        TextButton(onPressed: _busy ? null : _start, child: Text(l10n.retry)),
+      ];
+    }
+    return [
+      Text(l10n.paypalInstructions),
+      const SizedBox(height: 12),
+      if (approvalUrl != null)
+        FilledButton(
+          onPressed: _busy ? null : () => _openPayPal(approvalUrl),
+          child: Text(l10n.paypalOpen),
+        ),
+      OutlinedButton(
+        onPressed: _busy || !canConfirm ? null : () => _confirmPayPal(paypal),
+        child: Text(l10n.paypalConfirm),
+      ),
+      if (_busy) const LinearProgressIndicator(),
+    ];
   }
 
   Widget _successView() {
@@ -257,6 +402,31 @@ class _PaymentScreenState extends State<PaymentScreen> {
       );
     }
 
+    if (_providerUnavailable) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            AppLocalizations.of(context)?.checkoutPayPalUnavailable ??
+                'PayPal is unavailable on this shop. Check the order in My Orders.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    if (_data == null && _paypal != null) {
+      return ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          Text('Order ${widget.order['number']}'),
+          const SizedBox(height: 16),
+          ..._paypalActions(),
+          if (_error != null) Text(_error!),
+        ],
+      );
+    }
+
     if (_error != null && _data == null) {
       return Center(
         child: Padding(
@@ -316,7 +486,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'The remaining ${formatCents(orderTotal - amount)} was covered using your membership credit.',
+              '${formatCents(orderTotal - amount)} has already been applied to your order.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
               ),
@@ -394,7 +564,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             child: const Text('Simulate a failed payment'),
           ),
-        ] else
+        ] else if (action['type'] == PayPalPayment.actionType)
+          ..._paypalActions()
+        else
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text(

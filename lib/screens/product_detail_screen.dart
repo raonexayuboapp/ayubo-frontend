@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'checkout_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
@@ -72,7 +72,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  void _snack(String text) {
+  void _snack(String text, {bool showCheckout = false}) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
@@ -83,8 +83,44 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
+          duration: const Duration(seconds: 4),
+          action: showCheckout
+              ? SnackBarAction(
+                  label: 'Checkout',
+                  textColor: AppTheme.brandGold,
+                  onPressed: _openCheckout,
+                )
+              : null,
         ),
       );
+  }
+
+  /// Loads the current authenticated customer and opens checkout.
+  /// ProductDetailScreen does not receive the user map through its constructor,
+  /// so retrieve the latest profile from the authenticated API session.
+  Future<void> _openCheckout() async {
+    try {
+      final hasToken = await ApiService.instance.hasToken();
+
+      if (!mounted) return;
+
+      if (!hasToken) {
+        _snack('Please sign in to continue to checkout.');
+        return;
+      }
+
+      final user = await ApiService.instance.me();
+
+      if (!mounted) return;
+
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => CheckoutScreen(user: user)));
+    } on ApiException catch (e) {
+      if (mounted) {
+        _snack(e.message);
+      }
+    }
   }
 
   Future<void> _load({bool preserveSelection = false}) async {
@@ -184,6 +220,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         isDe
             ? 'In Ihren Warenkorb gelegt. Sie haben $count Artikel in Ihrem Warenkorb.'
             : 'Added to your cart. You have $count item${count == 1 ? '' : 's'} in your cart.',
+        showCheckout: true,
       );
     } on ApiException catch (e) {
       if (mounted && e.statusCode != 401) {

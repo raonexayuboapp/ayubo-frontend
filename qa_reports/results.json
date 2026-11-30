@@ -1,0 +1,504 @@
+﻿{
+    "runId":  "QA-20261125",
+    "totals":  {
+                   "planned":  22,
+                   "passed":  3,
+                   "failed":  0,
+                   "blocked":  13,
+                   "partial":  6,
+                   "skipped":  0,
+                   "notRun":  0
+               },
+    "existingFlutterTests":  {
+                                 "passed":  24,
+                                 "failed":  0
+                             },
+    "cases":  [
+                  {
+                      "id":  "UI-01",
+                      "role":  "Guest",
+                      "screens":  "AuthGate, Home",
+                      "scope":  "Launch without clearing state. Assert Home navigation, guest prompts, sections and retry.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-02",
+                      "role":  "Guest",
+                      "screens":  "Products, ProductDetail",
+                      "scope":  "Browse, search, sort, filter, paginate, open variants/images, check quantity and availability, return.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-03",
+                      "role":  "Guest",
+                      "screens":  "Family, MembershipPlan",
+                      "scope":  "Open plans and pricing, details and sign-in gates. Check voucher and loyalty entry points.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-04",
+                      "role":  "Guest",
+                      "screens":  "Cart",
+                      "scope":  "Verify empty or sign-in state, Back, and navigation destinations.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-05",
+                      "role":  "Guest",
+                      "screens":  "Login, Register, ForgotPassword",
+                      "scope":  "Check empty and malformed forms, visibility toggles, Back and validation. Use allowlisted synthetic identities for submissions only.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-06",
+                      "role":  "Test identity",
+                      "screens":  "Verify, ResetPassword, Login",
+                      "scope":  "Exercise verification, resend, invalid and valid login, session restoration and logout using sandbox email.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-07",
+                      "role":  "Customer",
+                      "screens":  "Profile, ChangePassword, Addresses, AddressForm, Favourites",
+                      "scope":  "Check view/edit and validation, cancel, persistence/default address, favourite toggles and cleanup on dedicated fixtures.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-08",
+                      "role":  "Customer",
+                      "screens":  "Cart, Checkout, OrderPlaced, Payment, Orders, OrderDetail",
+                      "scope":  "Check add/remove/undo, quantity limits, address/tax/shipping, vouchers, totals, place/cancel, receipt and simulated payment outcomes.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-09",
+                      "role":  "Customer",
+                      "screens":  "Family, MembershipPlan, Loyalty, Vouchers, VoucherDetail",
+                      "scope":  "Check joining, benefits and status, loyalty history, voucher purchase/claim/details, pagination and reopen.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-10",
+                      "role":  "Admin",
+                      "screens":  "AdminMenu, AdminUsers, AdminUserDetails",
+                      "scope":  "Check admin gate, search and pagination, synthetic account role/status and membership lifecycle controls.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-11",
+                      "role":  "Admin",
+                      "screens":  "AdminProducts, AdminProductForm",
+                      "scope":  "Check list filters, draft/create/edit/archive, EN/DE fields, image add/reorder/remove, variants, duplicate SKU, invalid EAN and price boundaries, reopen/restart.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-12",
+                      "role":  "Admin",
+                      "screens":  "AdminMembershipPlans, AdminMembershipPlanForm",
+                      "scope":  "Check create/edit/activation, EN/DE names/descriptions/benefits, validation, decimal boundaries, cancel and reopen/restart.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-13",
+                      "role":  "Admin",
+                      "screens":  "AdminCategories, AdminCategoryForm",
+                      "scope":  "Check hierarchy, selection, required fields, create/edit and persistence using synthetic categories.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-14",
+                      "role":  "Admin",
+                      "screens":  "AdminStock, AdminStockHistory",
+                      "scope":  "Check stock adjustments, validation and history for a synthetic variant.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-15",
+                      "role":  "Admin",
+                      "screens":  "AdminShipping, AdminTaxRates",
+                      "scope":  "Check dialogs, validation, effective dates and persistence in an isolated tenant.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-16",
+                      "role":  "Admin",
+                      "screens":  "AdminVouchers, AdminVoucherIssue, AdminVoucherDetail, AdminVoucherAmounts",
+                      "scope":  "Check filters, synthetic issue/assignment/expiry/cancel, preset amount rules and persistence.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-17",
+                      "role":  "Admin",
+                      "screens":  "AdminOrders, AdminOrderDetail, AdminRefundDialog",
+                      "scope":  "Check list, detail, transitions and sandbox refund using test orders.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "UI-18",
+                      "role":  "Guest/customer/admin",
+                      "screens":  "Settings and all discoverable routes",
+                      "scope":  "Check EN/DE switching, truncation, Unicode, fallback, theme and restart. Verify whether installed guest settings are reachable.",
+                      "status":  "partial",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Partial guest coverage. See deviceCases."
+                  },
+                  {
+                      "id":  "UI-19",
+                      "role":  "Guest/customer/admin",
+                      "screens":  "Network and navigation states",
+                      "scope":  "Check loading, empty, errors and retry across independent screens. Interrupt only after safe setup.",
+                      "status":  "blocked",
+                      "evidence":  "EXECUTION_LOG.md",
+                      "actual":  "Remaining scope unexecuted. See matrix prerequisites."
+                  },
+                  {
+                      "id":  "WB-01",
+                      "status":  "passed",
+                      "actual":  "No analysis issues",
+                      "evidence":  "EXECUTION_LOG.md"
+                  },
+                  {
+                      "id":  "WB-02",
+                      "status":  "passed",
+                      "actual":  "24 tests passed",
+                      "evidence":  "EXECUTION_LOG.md"
+                  },
+                  {
+                      "id":  "WB-03",
+                      "status":  "passed",
+                      "actual":  "454 matching EN/DE message keys",
+                      "evidence":  "EXECUTION_LOG.md"
+                  }
+              ],
+    "nonProductionConfirmedByRequester":  true,
+    "installedRevisionVerified":  false,
+    "recordsCreated":  [
+
+                       ],
+    "screenshots":  [
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\guest-cart-en.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\guest-settings-de.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\guest-cart-de.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\manual-product-sort.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\qa-customer-cart.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\qa-customer-simulated-paid.png",
+                        "C:\\Users\\isiva\\AppData\\Local\\Temp\\ayubo-qa-20261125\\evidence\\qa-customer-voucher-paid.png"
+                    ],
+    "appLogs":  [
+                    "EXECUTION_LOG.md: filtered app ANR event"
+                ],
+    "deviceCases":  [
+                        {
+                            "id":  "DEV-01",
+                            "status":  "passed",
+                            "actual":  "ADB relaunch eventually reached foreground Home, with the first tab visible.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-02",
+                            "status":  "blocked",
+                            "actual":  "Maestro JUnit smoke aborted before application steps on both attempts. Device server died at deviceInfo.",
+                            "evidence":  "smoke.xml and smoke-retry.xml"
+                        },
+                        {
+                            "id":  "DEV-03",
+                            "status":  "failed",
+                            "actual":  "First Cart attempt did not display the guest prompt. Android showed ANR and logged input dispatch timeout.",
+                            "evidence":  "BUG_REPORT.md and EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-04",
+                            "status":  "passed",
+                            "actual":  "Cart retry after process restart showed Log In to View Cart, and Back from Login returned to Cart.",
+                            "evidence":  "Guest Cart screenshot and EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-05",
+                            "status":  "passed",
+                            "actual":  "Products tab opened Ceylon Organic Collection.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-06",
+                            "status":  "passed",
+                            "actual":  "Family tab opened Privileges \u0026 Gifting. Android Back returned to Home.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-07",
+                            "status":  "passed",
+                            "actual":  "Login displayed both required-field messages on empty submit.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-08",
+                            "status":  "passed",
+                            "actual":  "Login rejected malformed synthetic email qa-20261125-lena.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-09",
+                            "status":  "passed",
+                            "actual":  "Forgot Password opened and Send Reset Code showed a validation error for invalid input.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-10",
+                            "status":  "passed",
+                            "actual":  "English to German switched Settings, Home tab and guest Cart. Switched back to English and confirmed Home.",
+                            "evidence":  "German Settings and Cart screenshots and EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-11",
+                            "status":  "passed",
+                            "actual":  "Registration opened from Login and exposed First name. Back returned to Login. Registration submission was outside this check.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "DEV-12",
+                            "status":  "passed",
+                            "actual":  "Synthetic query qa20261125noayahit displayed No products found. Clear search restored the empty field.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-01",
+                            "status":  "passed",
+                            "actual":  "Swiped up and down in Products, opened Organic Ceylon Cinnamon Powder, verified the detail route and swiped its content.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-02",
+                            "status":  "passed",
+                            "actual":  "Pressed product Add to Cart. The guest sign-in prompt appeared. Cancel returned to product detail.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-03",
+                            "status":  "passed",
+                            "actual":  "Entered Lena2, Weber and 12345678. Swiped to Register Account and tapped it. Form rejected digits in the name, the eight-digit phone number and the missing email.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-04",
+                            "status":  "passed",
+                            "actual":  "Opened the catalog sort menu, selected Price: Low to High and confirmed the displayed choice. Only one product was observed, so relative ordering was unverified.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-05",
+                            "status":  "passed",
+                            "actual":  "Opened Family and swiped twice to expose Membership Plans, plan cards and Gift Vouchers.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-06",
+                            "status":  "passed",
+                            "actual":  "Pressed Buy Voucher, verified the quantity sheet and €200.00 total, pressed Add to Cart, verified the guest sign-in gate and canceled back to Family.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-07",
+                            "status":  "blocked",
+                            "actual":  "Initial Favourites tap lost app window focus before the prompt could be verified. No new matching Android ANR or crash event was present.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "MAN-08",
+                            "status":  "passed",
+                            "actual":  "Retried Add to favourites. Save to Favourites appeared. Cancel returned to the unchanged Add to favourites control.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-01",
+                            "status":  "passed",
+                            "actual":  "Signed in with the provided dedicated customer account. The signed-in empty Cart appeared.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-02",
+                            "status":  "passed",
+                            "actual":  "On the cinnamon product, Add to favourites changed to Remove from favourites. Tapping again restored the initial state.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-03",
+                            "status":  "passed",
+                            "actual":  "Added the cinnamon product from its detail page. The product appeared in Cart and Proceed to Checkout was available.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-04",
+                            "status":  "passed",
+                            "actual":  "Checkout opened and exposed shipping, billing, delivery and Place Order controls. No order was placed.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-05",
+                            "status":  "passed",
+                            "actual":  "Removed only the newly added item and verified that Cart returned to empty.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-06",
+                            "status":  "passed",
+                            "actual":  "Opened customer Orders from Profile and matched an order screen label.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-07",
+                            "status":  "passed",
+                            "actual":  "Opened customer Favourites from Profile and matched a saved-items screen label.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-08",
+                            "status":  "passed",
+                            "actual":  "Opened customer Delivery Addresses from Profile and matched an address screen label.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-09",
+                            "status":  "passed",
+                            "actual":  "Opened customer Vouchers and Credit from Profile and matched a voucher screen label.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-10",
+                            "status":  "passed",
+                            "actual":  "Opened customer Rewards from Profile and matched a loyalty screen label.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-11",
+                            "status":  "passed",
+                            "actual":  "After restarting only the app process and allowing it to load, verified the signed-in empty Cart returned without the guest gate.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-12",
+                            "status":  "passed",
+                            "actual":  "Tapped Save Address on an incomplete add-address form. Observed client validation matching the street, city or postal-code rule. No address was saved.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "CUS-13",
+                            "status":  "passed",
+                            "actual":  "Opened Family, swiped to a plan, pressed View Details and matched a plan control or detail label. Did not enroll.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-01",
+                            "status":  "passed",
+                            "actual":  "Created the synthetic delivery address QA-Testweg 17, 10115 Berlin in Checkout and saw it listed with Standard shipping.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-02",
+                            "status":  "passed",
+                            "actual":  "Physical checkout showed €20.00 shipping and €26.29 total. Place Order remained disabled before terms. After acceptance, order was created.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-03",
+                            "status":  "passed",
+                            "actual":  "Physical order Pay Now returned paid status for the €26.29 total.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-04",
+                            "status":  "passed",
+                            "actual":  "Receipt (PDF) opened Android\u0027s PDF viewer. Order Details showed paid, cinnamon, €26.29 and the synthetic street.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-05",
+                            "status":  "passed",
+                            "actual":  "Join Now added a membership plan to Cart. Digital checkout displayed billing controls without a delivery step.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-06",
+                            "status":  "passed",
+                            "actual":  "Saved synthetic billing address QA-Rechnungsweg 24, 10115 Berlin. Placed the membership order.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-07",
+                            "status":  "passed",
+                            "actual":  "Opened unpaid membership order cancellation dialog, chose Keep Order and confirmed Pay Now remained available.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-08",
+                            "status":  "passed",
+                            "actual":  "Paid membership order from Order Details using the configured simulator. Payment screen showed Payment Successful. Family then displayed ACTIVE membership and shopping credit.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-09",
+                            "status":  "passed",
+                            "actual":  "Gift voucher quantity increased to 10, ignored an extra increase, returned to 1, and updated the total from €200.00 to €400.00 to €2,000.00 as quantities changed.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-10",
+                            "status":  "passed",
+                            "actual":  "Added one €200.00 gift voucher, placed a digital order and verified the simulated Paid result.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-11",
+                            "status":  "passed",
+                            "actual":  "Opened wallet and the new €200.00 voucher detail. Verified its €200.00 balance without logging the redeemable code.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        },
+                        {
+                            "id":  "FULL-12",
+                            "status":  "passed",
+                            "actual":  "Opened the wallet claim form, submitted the empty field and observed required-field validation.",
+                            "evidence":  "EXECUTION_LOG.md"
+                        }
+                    ],
+    "deviceTotals":  {
+                         "planned":  45,
+                         "passed":  42,
+                         "failed":  1,
+                         "blocked":  2,
+                         "skipped":  0,
+                         "notRun":  0
+                     }
+}

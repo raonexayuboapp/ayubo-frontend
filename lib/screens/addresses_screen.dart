@@ -11,7 +11,9 @@ typedef AddressData = Map<String, dynamic>;
 
 class AddressesScreen extends StatefulWidget {
   final String defaultRecipient; // prefilled in the form for a new address
-  const AddressesScreen({super.key, this.defaultRecipient = ''});
+  final ApiService? api;
+
+  const AddressesScreen({super.key, this.defaultRecipient = '', this.api});
 
   @override
   State<AddressesScreen> createState() => _AddressesScreenState();
@@ -19,10 +21,8 @@ class AddressesScreen extends StatefulWidget {
 
 class _AddressesScreenState extends State<AddressesScreen> {
   static const _maxAddresses = 10; // the server enforces the same limit
-  static const _titles = {
-    'shipping': 'Shipping Addresses',
-    'billing': 'Billing Addresses',
-  };
+
+  ApiService get _api => widget.api ?? ApiService.instance;
 
   List<AddressData> _items = [];
   bool _loading = true;
@@ -47,7 +47,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
       _error = null;
     });
     try {
-      final items = await ApiService.instance.listAddresses();
+      final items = await _api.listAddresses();
       if (!mounted) return;
       setState(() {
         _items = items;
@@ -70,6 +70,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
         builder: (_) => AddressFormScreen(
           address: address,
           defaultRecipient: widget.defaultRecipient,
+          api: _api,
         ),
       ),
     );
@@ -118,7 +119,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
 
     setState(() => _busy.add(id));
     try {
-      await ApiService.instance.deleteAddress(id);
+      await _api.deleteAddress(id);
       await _load();
     } on ApiException catch (e) {
       if (mounted) _snack(e.message);
@@ -170,90 +171,101 @@ class _AddressesScreenState extends State<AddressesScreen> {
           ),
         ],
       ),
-      child: ListTile(
-        key: ValueKey(id),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 12,
-        ),
-        onTap: () => _openForm(a),
-        title: a['is_default'] == true
-            ? Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.brandGold.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: AppTheme.brandGold,
-                          width: 0.8,
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          key: ValueKey(id),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 12,
+          ),
+          onTap: () => _openForm(a),
+          title: a['is_default'] == true
+              ? Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.brandGold.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppTheme.brandGold,
+                            width: 0.8,
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.star_rounded,
+                              size: 14,
+                              color: AppTheme.brandGoldDark,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'DEFAULT ADDRESS',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.brandGoldDark,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.star_rounded,
-                            size: 14,
-                            color: AppTheme.brandGoldDark,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'DEFAULT ADDRESS',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: AppTheme.brandGoldDark,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                )
+              : null,
+          subtitle: Text(
+            _block(a),
+            style: TextStyle(
+              color: scheme.onSurface,
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          isThreeLine: true,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                icon: Icon(
+                  Icons.edit_outlined,
+                  color: scheme.onSurface.withValues(alpha: 0.6),
+                  size: 20,
                 ),
-              )
-            : null,
-        subtitle: Text(
-          _block(a),
-          style: TextStyle(color: scheme.onSurface, fontSize: 14, height: 1.4),
-        ),
-        isThreeLine: true,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.edit_outlined,
-                color: scheme.onSurface.withValues(alpha: 0.6),
-                size: 20,
+                tooltip:
+                    AppLocalizations.of(context)?.editShippingAddress ??
+                    'Edit shipping address',
+                onPressed: () => _openForm(a),
               ),
-              tooltip: 'Edit',
-              onPressed: () => _openForm(a),
-            ),
-            IconButton(
-              icon: _busy.contains(id)
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      Icons.delete_outline_rounded,
-                      color: scheme.error.withValues(alpha: 0.8),
-                      size: 20,
-                    ),
-              tooltip: 'Delete',
-              onPressed: _busy.contains(id) ? null : () => _delete(a),
-            ),
-          ],
+              IconButton(
+                icon: _busy.contains(id)
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.delete_outline_rounded,
+                        color: scheme.error.withValues(alpha: 0.8),
+                        size: 20,
+                      ),
+                tooltip: 'Delete',
+                onPressed: _busy.contains(id) ? null : () => _delete(a),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -329,32 +341,12 @@ class _AddressesScreenState extends State<AddressesScreen> {
       );
     }
 
-    final children = <Widget>[];
-    for (final type in _titles.keys) {
-      final group = _items.where((a) => a['address_type'] == type).toList();
-      if (group.isEmpty) continue;
-
-      children.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
-          child: Text(
-            _titles[type]!,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: AppTheme.primaryGreen,
-            ),
-          ),
-        ),
-      );
-      children.addAll(group.map((a) => _card(a)));
-    }
-
     return RefreshIndicator(
       onRefresh: _load,
       color: AppTheme.brandGold,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: children,
+        children: _items.map(_card).toList(),
       ),
     );
   }
@@ -363,14 +355,10 @@ class _AddressesScreenState extends State<AddressesScreen> {
   Widget build(BuildContext context) {
     final full = _items.length >= _maxAddresses;
     final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
       appBar: AppHeader(
-        title: isDe ? 'Gespeicherte Adressen' : 'Saved Addresses',
-        subtitle: isDe
-            ? 'Liefer- & Rechnungsadressen'
-            : 'Shipping & billing addresses',
+        title: l10n?.savedAddresses ?? 'Shipping addresses',
         showBackButton: true,
       ),
       body: _body(),
@@ -381,9 +369,9 @@ class _AddressesScreenState extends State<AddressesScreen> {
         onPressed: full ? null : () => _openForm(),
         tooltip: full ? 'You can save up to $_maxAddresses addresses' : null,
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text(
-          'Add Address',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        label: Text(
+          l10n?.addShippingAddress ?? 'Add shipping address',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
     );

@@ -954,7 +954,7 @@ class _CartScreenState extends State<CartScreen> {
         },
       ),
       body: body,
-      bottomNavigationBar: AppBottomBar(currentIndex: 3, user: _user),
+      bottomNavigationBar: AppBottomBar(currentIndex: 4, user: _user),
     );
   }
 }

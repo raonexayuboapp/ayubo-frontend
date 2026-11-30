@@ -250,7 +250,7 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
               textColor: Theme.of(context).colorScheme.secondary,
               onPressed: () {
                 if (mounted) {
-                  AppBottomBar.open(context, 3, widget.user);
+                  AppBottomBar.open(context, 4, widget.user);
                 }
               },
             ),

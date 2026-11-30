@@ -11,15 +11,13 @@ import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/auth_prompt_dialog.dart';
 import '../widgets/benefit_line.dart';
-import '../widgets/prompt_dialog.dart';
-import 'checkout_screen.dart';
+import 'gift_vouchers_screen.dart';
 import 'loyalty_screen.dart';
 import 'membership_plan_screen.dart';
 import 'vouchers_screen.dart';
 
 typedef PlanData = Map<String, dynamic>;
 typedef MembershipData = Map<String, dynamic>;
-typedef VoucherAmountData = Map<String, dynamic>;
 
 class FamilyScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -32,39 +30,73 @@ class FamilyScreen extends StatefulWidget {
 }
 
 class _FamilyScreenState extends State<FamilyScreen> {
-  static const _previewCount = 3;
+  static const int _previewCount = 3;
+
+  static const Color _ink = Color(0xFF292C25);
+  static const Color _mutedInk = Color(0xFF77786F);
+  static const Color _cream = Color(0xFFF7F4EC);
+  static const Color _paper = Color(0xFFFFFEFA);
+  static const Color _gold = Color(0xFFC5A46D);
+  static const Color _deepGold = Color(0xFF9B7946);
+  static const Color _forest = Color(0xFF243D30);
 
   late Map<String, dynamic> _user = widget.user;
 
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _plansKey = GlobalKey();
-  final GlobalKey _vouchersKey = GlobalKey();
 
   Map<String, dynamic>? _data;
-  List<VoucherAmountData> _voucherAmounts = [];
 
   bool _loading = true;
   String? _error;
-
-  // Tracks the language used for the most recently requested data.
   String? _loadedLanguage;
 
-  // Prevents the initial-section scroll from running more than once.
-  bool _initialScrollHandled = false;
+  // ---------------------------------------------------------------------------
+  // DATA HELPERS
+  // ---------------------------------------------------------------------------
 
-  List<PlanData> get _plans =>
-      ((_data?['plans'] as List<dynamic>?) ?? const []).cast<PlanData>();
+  Map<String, dynamic>? _toStringMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
 
-  MembershipData? get _membership => _data?['membership'] as MembershipData?;
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    return null;
+  }
+
+  List<PlanData> get _plans {
+    final rawPlans = _data?['plans'];
+
+    if (rawPlans is! List) return const [];
+
+    return rawPlans
+        .map(_toStringMap)
+        .whereType<Map<String, dynamic>>()
+        .toList();
+  }
+
+  MembershipData? get _membership => _toStringMap(_data?['membership']);
 
   String? get _membershipStatus =>
       (_membership?['status'] ?? '').toString().trim().toLowerCase();
 
-  bool get _hasMembership => _membership != null;
-
   bool get _isActiveMember => _membershipStatus == 'active';
 
   bool get _canReactivateMembership => _membershipStatus == 'inactive';
+
+  bool get _isGerman =>
+      AppLocalizations.of(context)?.localeName.startsWith('de') ?? false;
+
+  int? _asInt(dynamic value) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '');
+  }
+
+  double? _asDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
+  }
 
   String _membershipStatusLabel(bool isDe) {
     switch (_membershipStatus) {
@@ -112,10 +144,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-  }
+  // ---------------------------------------------------------------------------
+  // LIFECYCLE
+  // ---------------------------------------------------------------------------
 
   @override
   void didChangeDependencies() {
@@ -126,22 +157,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
     if (_loadedLanguage != language) {
       _loadedLanguage = language;
 
-      WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!mounted) return;
-
-        await _load();
-
-        if (!mounted || _initialScrollHandled) return;
-
-        _initialScrollHandled = true;
-
-        if (widget.initialSection == 1) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) {
-              _scrollTo(_vouchersKey);
-            }
-          });
-        }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
       });
     }
   }
@@ -152,17 +169,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
     super.dispose();
   }
 
-  void _scrollTo(GlobalKey key) {
-    final ctx = key.currentContext;
-
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 450),
-        curve: Curves.easeInOutCubic,
-      );
-    }
-  }
+  // ---------------------------------------------------------------------------
+  // DATA LOADING
+  // ---------------------------------------------------------------------------
 
   Future<void> _load() async {
     if (!mounted) return;
@@ -173,21 +182,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
     });
 
     try {
-      final results = await Future.wait([
-        ApiService.instance.membershipPlans().catchError(
-          (_) => <String, dynamic>{'plans': <dynamic>[], 'membership': null},
-        ),
-        ApiService.instance.giftVoucherAmounts().catchError(
-          (_) => <VoucherAmountData>[],
-        ),
-      ]);
+      final data = await ApiService.instance.membershipPlans().catchError(
+        (_) => <String, dynamic>{'plans': <dynamic>[], 'membership': null},
+      );
 
       if (!mounted) return;
 
       setState(() {
-        _data = results[0] as Map<String, dynamic>;
-        _voucherAmounts = (results[1] as List<dynamic>)
-            .cast<VoucherAmountData>();
+        _data = data;
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -218,6 +220,22 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
   }
 
+  void _scrollTo(GlobalKey key) {
+    final ctx = key.currentContext;
+
+    if (ctx == null) return;
+
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.easeInOutCubic,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // AUTHENTICATION
+  // ---------------------------------------------------------------------------
+
   Future<bool> _ensureSignedIn(String title, String message) async {
     if (await ApiService.instance.hasToken()) return true;
 
@@ -232,6 +250,10 @@ class _FamilyScreenState extends State<FamilyScreen> {
     return true;
   }
 
+  // ---------------------------------------------------------------------------
+  // MEMBERSHIP ACTIONS
+  // ---------------------------------------------------------------------------
+
   Future<void> _openPlan(PlanData plan, Color accent) async {
     await Navigator.push(
       context,
@@ -245,9 +267,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       ),
     );
 
-    if (mounted) {
-      _load();
-    }
+    if (mounted) _load();
   }
 
   Future<void> _quickJoin(PlanData plan) async {
@@ -260,8 +280,8 @@ class _FamilyScreenState extends State<FamilyScreen> {
       return;
     }
 
-    final planId = (plan['id'] as num?)?.toInt();
-    final variantId = (plan['variant_id'] as num?)?.toInt();
+    final planId = _asInt(plan['id']);
+    final variantId = _asInt(plan['variant_id']);
 
     if (planId == null && variantId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -293,7 +313,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       _showCartSnack(
         '"${plan['name']}" added to your cart.',
         'View Cart',
-        () => AppBottomBar.open(context, 3, _user),
+        () => AppBottomBar.open(context, 4, _user),
       );
     } on ApiException catch (e) {
       if (mounted && e.statusCode == 409) {
@@ -311,19 +331,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   /// Adds the customer's previous membership plan to the cart.
   ///
-  /// This does not immediately reactivate the membership.
-  /// Activation and shopping-credit issuance remain controlled by
-  /// the backend after successful payment.
+  /// Membership activation and shopping-credit issuance remain controlled
+  /// by the backend after successful payment.
   Future<void> _reactivateMembership() async {
     final membership = _membership;
 
     if (membership == null || !_canReactivateMembership) return;
 
-    final nestedPlan = membership['plan'] as Map<String, dynamic>?;
+    final nestedPlan = _toStringMap(membership['plan']);
 
-    final planId =
-        (membership['plan_id'] as num?)?.toInt() ??
-        (nestedPlan?['id'] as num?)?.toInt();
+    final planId = _asInt(membership['plan_id']) ?? _asInt(nestedPlan?['id']);
 
     if (planId == null) {
       if (!mounted) return;
@@ -342,9 +359,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     PlanData? previousPlan;
 
     for (final candidate in _plans) {
-      final candidateId = (candidate['id'] as num?)?.toInt();
-
-      if (candidateId == planId) {
+      if (_asInt(candidate['id']) == planId) {
         previousPlan = candidate;
         break;
       }
@@ -361,58 +376,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
     await _quickJoin(planToPurchase);
   }
 
-  Future<void> _buyVoucher(VoucherAmountData amount, int quantity) async {
-    final locale = Localizations.localeOf(context).languageCode;
-    final priceCents = (amount['price_cents'] as num?)?.toInt();
-    final variantId = (amount['variant_id'] as num?)?.toInt();
-    final name = amount['name'] as String? ?? 'Gift voucher';
-
-    if (variantId == null || priceCents == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Voucher denomination is currently unavailable.'),
-        ),
-      );
-      return;
-    }
-
-    if (!await _ensureSignedIn(
-      'Purchase Gift Voucher',
-      'Sign in or create an account to purchase the $name.',
-    )) {
-      return;
-    }
-
-    try {
-      await ApiService.instance.addGiftVouchersToCart(variantId, quantity);
-
-      CartState.instance.refresh();
-
-      if (!mounted) return;
-
-      _showCartSnack(
-        'Added $quantity × ${formatCents(priceCents, locale)} voucher.',
-        'Checkout',
-        () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => CheckoutScreen(user: _user)),
-        ),
-      );
-    } on ApiException catch (e) {
-      if (mounted && e.statusCode != 401) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e.fieldErrors.isNotEmpty
-                  ? e.fieldErrors.values.join('\n')
-                  : e.message,
-            ),
-          ),
-        );
-      }
-    }
-  }
-
   void _showCartSnack(String text, String actionLabel, VoidCallback onAction) {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -424,8 +387,14 @@ class _FamilyScreenState extends State<FamilyScreen> {
           content: Row(
             children: [
               Expanded(
-                child: Text(text, style: const TextStyle(color: Colors.white)),
+                child: Text(
+                  text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
+              const SizedBox(width: 8),
               TextButton(
                 onPressed: () {
                   ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -433,6 +402,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
                 },
                 child: Text(
                   actionLabel,
+                  maxLines: 1,
                   style: const TextStyle(
                     color: AppTheme.brandGold,
                     fontWeight: FontWeight.bold,
@@ -445,20 +415,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
       );
   }
 
-  void _showBuyVoucherSheet(VoucherAmountData amount) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _VoucherPurchaseSheet(
-        amount: amount,
-        onConfirm: (quantity) {
-          Navigator.pop(ctx);
-          _buyVoucher(amount, quantity);
-        },
-      ),
-    );
-  }
+  // ---------------------------------------------------------------------------
+  // VOUCHER AND LOYALTY ACTIONS
+  // ---------------------------------------------------------------------------
 
   Future<void> _openMyVouchers() async {
     if (!await _ensureSignedIn(
@@ -475,71 +434,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       MaterialPageRoute(builder: (_) => const VouchersScreen()),
     );
 
-    if (mounted) {
-      _load();
-    }
-  }
-
-  Future<void> _claimVoucherCode() async {
-    if (!await _ensureSignedIn(
-      'Claim Gift Voucher',
-      'Sign in to add a voucher to your wallet.',
-    )) {
-      return;
-    }
-
-    if (!mounted) return;
-
-    final result = await showPrompt(
-      context,
-      title: 'Claim a Gift Voucher',
-      message: 'Enter your voucher code to credit the balance to your wallet.',
-      confirmLabel: 'Claim Voucher',
-      fields: const [
-        PromptField(
-          key: 'code',
-          label: 'Voucher code',
-          required: true,
-          maxLength: 40,
-        ),
-      ],
-    );
-
-    if (result == null || !mounted) return;
-
-    try {
-      final claimed = await ApiService.instance.claimVoucher(result['code']!);
-
-      if (!mounted) return;
-
-      final balance = (claimed['balance_cents'] as num?)?.toInt() ?? 0;
-
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              'Voucher claimed! Wallet balance: ${formatCents(balance)}.',
-            ),
-            backgroundColor: AppTheme.primaryGreen,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-
-      _load();
-    } on ApiException catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e.fieldErrors.isNotEmpty
-                  ? e.fieldErrors.values.join('\n')
-                  : e.message,
-            ),
-          ),
-        );
-      }
-    }
+    if (mounted) _load();
   }
 
   Future<void> _openLoyalty() async {
@@ -552,246 +447,426 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
     if (!mounted) return;
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const LoyaltyScreen()),
     );
   }
 
-  // ===========================================================================
-  // 1. HERO / MEMBER STATUS CARD
-  // ===========================================================================
+  Future<void> _openGiftVouchers() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => GiftVouchersScreen(user: _user)),
+    );
+
+    if (mounted) _load();
+  }
+
+  // ---------------------------------------------------------------------------
+  // THEME HELPERS
+  // ---------------------------------------------------------------------------
+
+  Color _surface(BuildContext context) {
+    return AppTheme.isDark(context) ? const Color(0xFF19231D) : _paper;
+  }
+
+  Color _pageBackground(BuildContext context) {
+    return AppTheme.isDark(context) ? const Color(0xFF101812) : _cream;
+  }
+
+  Color _primaryText(BuildContext context) {
+    return AppTheme.isDark(context) ? const Color(0xFFF3F0E8) : _ink;
+  }
+
+  Color _secondaryText(BuildContext context) {
+    return AppTheme.isDark(context) ? const Color(0xFFB7B9AF) : _mutedInk;
+  }
+
+  Color _border(BuildContext context) {
+    return AppTheme.isDark(context)
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFFE8E1D4);
+  }
+
+  Widget _goldLine({double width = 38}) {
+    return Container(
+      width: width,
+      height: 2,
+      decoration: BoxDecoration(
+        color: _gold,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+  }
+
+  Widget _sectionHeading(
+    BuildContext context, {
+    required String eyebrow,
+    required String title,
+    String? description,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            eyebrow.toUpperCase(),
+            style: const TextStyle(
+              color: _deepGold,
+              fontSize: 9,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1.8,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            title,
+            style: TextStyle(
+              color: _primaryText(context),
+              fontSize: 21,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
+          if (description != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: TextStyle(
+                color: _secondaryText(context),
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // 1. HERO / MEMBER STATUS
+  // ---------------------------------------------------------------------------
 
   Widget _buildHeroSection(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final isDe = _isGerman;
 
-    if (_hasMembership) {
-      final membershipPlan =
-          _membership!['plan'] as Map<String, dynamic>? ?? {};
+    final membership = _membership;
 
-      // Prefer the localized plan name from the customer plans response.
-      // The membership endpoint's plan_name is retained as a fallback.
+    if (membership != null) {
+      final membershipPlan = _toStringMap(membership['plan']) ?? {};
+
       final membershipPlanId =
-          (_membership!['plan_id'] as num?)?.toInt() ??
-          (membershipPlan['id'] as num?)?.toInt();
+          _asInt(membership['plan_id']) ?? _asInt(membershipPlan['id']);
 
       String? localizedPlanName;
 
       for (final candidate in _plans) {
-        final candidateId = (candidate['id'] as num?)?.toInt();
-
-        if (candidateId == membershipPlanId) {
-          localizedPlanName = (candidate['name'] as String?)?.trim();
+        if (_asInt(candidate['id']) == membershipPlanId) {
+          localizedPlanName = candidate['name']?.toString().trim();
           break;
         }
       }
 
-      final planName =
-          (localizedPlanName != null && localizedPlanName.isNotEmpty)
-          ? localizedPlanName
-          : (_membership!['plan_name'] as String?) ??
-                (membershipPlan['name'] as String?) ??
-                'Ayubo Family Member';
+      final fallbackPlanName =
+          membership['plan_name']?.toString() ??
+          membershipPlan['name']?.toString() ??
+          'Ayubo Family Member';
+
+      final planName = localizedPlanName?.isNotEmpty == true
+          ? localizedPlanName!
+          : fallbackPlanName;
 
       final cardNo =
-          (_membership!['member_number'] as String?) ??
-          (_membership!['card_number'] as String?) ??
+          membership['member_number']?.toString() ??
+          membership['card_number']?.toString() ??
           'AYU-MEMBER';
 
-      final creditCents = (_membership!['credit_cents'] as num?)?.toInt() ?? 0;
+      final creditCents = _asInt(membership['credit_cents']) ?? 0;
 
       final discount =
-          (_membership!['discount_percent'] as num?)?.toDouble() ??
-          (membershipPlan['discount_percent'] as num?)?.toDouble() ??
+          _asDouble(membership['discount_percent']) ??
+          _asDouble(membershipPlan['discount_percent']) ??
           0.0;
 
-      // A membership discount is only displayed while the membership is active.
-      // Never use the membership status as a fallback discount value.
       final displayDiscount = _isActiveMember ? discount : 0.0;
 
       return Container(
-        margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: AppTheme.brandGold.withValues(alpha: 0.6),
-            width: 1.4,
-          ),
+          borderRadius: BorderRadius.circular(25),
+          border: Border.all(color: _gold.withValues(alpha: 0.65), width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.13),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
+          ],
           image: const DecorationImage(
             image: AssetImage('assets/images/tea plantation.jpg'),
             fit: BoxFit.cover,
           ),
         ),
-        clipBehavior: Clip.antiAlias,
         child: Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(20, 19, 20, 18),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                AppTheme.primaryGreen.withValues(alpha: 0.94),
-                const Color(0xFF0E291E).withValues(alpha: 0.90),
+                const Color(0xFF172C21).withValues(alpha: 0.94),
+                const Color(0xFF263C2D).withValues(alpha: 0.91),
+                const Color(0xFF17251C).withValues(alpha: 0.96),
               ],
             ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  const Icon(
-                    Icons.verified_rounded,
-                    color: AppTheme.brandGold,
-                    size: 20,
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _gold.withValues(alpha: 0.55)),
+                    ),
+                    child: const Icon(
+                      Icons.spa_rounded,
+                      color: _gold,
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'AYUBO FAMILY',
+                          style: TextStyle(
+                            color: _gold,
+                            fontSize: 9,
+                            letterSpacing: 2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          planName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      planName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 6,
                       ),
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.brandGold.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: AppTheme.brandGold),
-                    ),
-                    child: Text(
-                      _membershipStatusLabel(isDe),
-                      style: const TextStyle(
-                        color: AppTheme.brandGold,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                      decoration: BoxDecoration(
+                        color: _gold.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _gold.withValues(alpha: 0.8)),
+                      ),
+                      child: Text(
+                        _membershipStatusLabel(isDe),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFFE8CC97),
+                          fontSize: 8,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 15),
               Text(
                 _membershipStatusDescription(isDe),
                 style: const TextStyle(
                   color: Colors.white70,
-                  fontSize: 11,
-                  height: 1.35,
+                  fontSize: 11.5,
+                  height: 1.5,
                 ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isDe ? 'Einkaufsguthaben' : 'Shopping Credit',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                          ),
-                        ),
-                        Text(
-                          formatCents(creditCents),
-                          style: const TextStyle(
-                            color: AppTheme.brandGold,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
+              const SizedBox(height: 19),
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.075),
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.13),
                   ),
-                  Container(width: 1, height: 34, color: Colors.white24),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n?.storeDiscount ?? 'Member Discount',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isDe ? 'EINKAUFSGUTHABEN' : 'SHOPPING CREDIT',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 8,
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        Text(
-                          displayDiscount > 0
-                              ? '${displayDiscount.toStringAsFixed(0)}% OFF'
-                              : '—',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                          const SizedBox(height: 5),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              formatCents(creditCents),
+                              style: const TextStyle(
+                                color: Color(0xFFE8CC97),
+                                fontSize: 25,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    Container(width: 1, height: 42, color: Colors.white24),
+                    const SizedBox(width: 15),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            isDe ? 'MITGLIEDERRABATT' : 'MEMBER DISCOUNT',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white60,
+                              fontSize: 8,
+                              letterSpacing: 0.8,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            displayDiscount > 0
+                                ? '${displayDiscount.toStringAsFixed(0)}% OFF'
+                                : '—',
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const Divider(height: 24, color: Colors.white24),
+              const SizedBox(height: 14),
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Card #$cardNo',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
+                  const Icon(
+                    Icons.credit_card_rounded,
+                    color: Colors.white54,
+                    size: 15,
                   ),
-                  InkWell(
-                    onTap: _openMyVouchers,
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'CARD #$cardNo',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white60,
+                        fontSize: 9,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _openMyVouchers,
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFE8CC97),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 5,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           isDe ? 'Wallet öffnen' : 'Open Wallet',
                           style: const TextStyle(
-                            color: AppTheme.brandGold,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
+                            color: Color(0xFFE8CC97),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 11,
-                          color: AppTheme.brandGold,
+                          Icons.arrow_forward_rounded,
+                          color: Color(0xFFE8CC97),
+                          size: 15,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-
-              // Only an inactive membership can be purchased again here.
               if (_canReactivateMembership) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 15),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: _reactivateMembership,
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
                     label: Text(
                       isDe
                           ? 'Mitgliedschaft reaktivieren'
                           : 'Reactivate Membership',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.brandGold,
-                      foregroundColor: const Color(0xFF1B4332),
+                      backgroundColor: _gold,
+                      foregroundColor: const Color(0xFF243D30),
                       elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                   ),
@@ -803,170 +878,262 @@ class _FamilyScreenState extends State<FamilyScreen> {
       );
     }
 
-    // Guest / Non-Member Hero Banner with Ceylon Plantation Backdrop.
+    // Guest / non-member hero.
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      margin: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppTheme.brandGold.withValues(alpha: 0.45),
-          width: 1.2,
-        ),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: _gold.withValues(alpha: 0.6), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 20,
+            offset: const Offset(0, 9),
+          ),
+        ],
         image: const DecorationImage(
           image: AssetImage('assets/images/tea plantation.jpg'),
           fit: BoxFit.cover,
         ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppTheme.primaryGreen.withValues(alpha: 0.92),
-              const Color(0xFF0E291E).withValues(alpha: 0.86),
-            ],
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    const Color(0xFF15291E).withValues(alpha: 0.52),
+                    const Color(0xFF14271D).withValues(alpha: 0.96),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(21, 19, 21, 19),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  'assets/images/Ayubo_logo.png',
-                  height: 28,
-                  width: 28,
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.brandGold.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isDe ? 'EINKAUFSGUTHABEN' : 'SHOPPING CREDIT',
-                    style: const TextStyle(
-                      color: AppTheme.brandGold,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.8,
+                Row(
+                  children: [
+                    Image.asset(
+                      'assets/images/Ayubo_logo.png',
+                      height: 30,
+                      width: 30,
+                      fit: BoxFit.contain,
                     ),
+                    const SizedBox(width: 9),
+                    const Expanded(
+                      child: Text(
+                        'AYUBO ORGANICS',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          letterSpacing: 1.7,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _gold.withValues(alpha: 0.18),
+                          border: Border.all(
+                            color: _gold.withValues(alpha: 0.65),
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          isDe ? 'MITGLIEDERCLUB' : 'MEMBERS CLUB',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFE8CC97),
+                            fontSize: 8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 27),
+                _goldLine(width: 34),
+                const SizedBox(height: 12),
+                Text(
+                  isDe
+                      ? 'Natürlich besser leben.'
+                      : 'A more natural way to live.',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 25,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
                   ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  isDe
+                      ? 'Entdecken Sie Einkaufsguthaben und besondere Vorteile mit Ayubo Family.'
+                      : 'Discover shopping credit and thoughtful privileges with Ayubo Family.',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 19),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => _scrollTo(_plansKey),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _gold,
+                          foregroundColor: const Color(0xFF263D30),
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 7,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: Text(
+                          isDe ? 'Pläne entdecken' : 'Explore Plans',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _openGiftVouchers,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFFD7BD8D)),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 7,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                        ),
+                        child: Text(
+                          l10n?.navGiftVouchers ??
+                              (isDe ? 'Gutscheine' : 'Gift Vouchers'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Text(
-              l10n?.joinAyuboFamily ?? 'Ayubo Family & Gifting',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              isDe
-                  ? 'Mitgliedschaftspläne bieten Einkaufsguthaben und exklusive Vorteile auf reine Ceylon-Bio-Produkte.'
-                  : 'Membership plans include shopping credit and exclusive benefits on pure Ceylon organics.',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => _scrollTo(_plansKey),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.brandGold,
-                      foregroundColor: const Color(0xFF1B4332),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Text(
-                      isDe ? 'Pläne entdecken' : 'Explore Plans',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _scrollTo(_vouchersKey),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: AppTheme.brandGold),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: Text(
-                      isDe ? 'Gutscheine' : 'Gift Vouchers',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  // ===========================================================================
-  // 2. QUICK WALLET & LOYALTY STRIP
-  // ===========================================================================
+  // ---------------------------------------------------------------------------
+  // 2. WALLET / LOYALTY ACTIONS
+  // ---------------------------------------------------------------------------
 
   Widget _buildQuickActionStrip(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final isDe = _isGerman;
+    final isDark = AppTheme.isDark(context);
 
-    Widget chip(IconData icon, String label, VoidCallback onTap) {
-      return Expanded(
+    Widget actionCard({
+      required IconData icon,
+      required String title,
+      required String subtitle,
+      required VoidCallback onTap,
+      bool featured = false,
+    }) {
+      return Material(
+        color: featured
+            ? (isDark ? const Color(0xFF293A2E) : const Color(0xFFECE5D5))
+            : _surface(context),
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            constraints: const BoxConstraints(minHeight: 140),
+            padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
-              color: AppTheme.cardSubtleColor(context),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.borderColor(context)),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: featured
+                    ? _gold.withValues(alpha: 0.65)
+                    : _border(context),
+              ),
             ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 18, color: AppTheme.brandGoldDark),
-                const SizedBox(height: 4),
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _gold.withValues(alpha: 0.17),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    icon,
+                    size: 20,
+                    color: isDark ? const Color(0xFFE4C48F) : _deepGold,
+                  ),
+                ),
+                const SizedBox(height: 13),
                 Text(
-                  label,
-                  maxLines: 1,
+                  title,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary(context),
+                    color: _primaryText(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _secondaryText(context),
+                    fontSize: 10.5,
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -977,34 +1144,61 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          chip(
-            Icons.account_balance_wallet_outlined,
-            l10n?.myVouchers ?? 'My Wallet',
-            _openMyVouchers,
+          _sectionHeading(
+            context,
+            eyebrow: 'YOUR AYUBO ACCOUNT',
+            title: isDe ? 'Ihre Mitgliedschaft' : 'Your membership hub',
+            description: isDe
+                ? 'Verwalten Sie Ihr Guthaben und entdecken Sie Ihre Vorteile.'
+                : 'Manage your wallet and explore your membership benefits.',
           ),
-          const SizedBox(width: 8),
-          chip(
-            Icons.qr_code_rounded,
-            isDe ? 'Code einlösen' : 'Claim Code',
-            _claimVoucherCode,
-          ),
-          const SizedBox(width: 8),
-          chip(
-            Icons.stars_rounded,
-            isDe ? 'Treuepunkte' : 'Loyalty Points',
-            _openLoyalty,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = (constraints.maxWidth - 12) / 2;
+
+              return Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  SizedBox(
+                    width: cardWidth,
+                    child: actionCard(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: isDe ? 'Mein Wallet' : 'My Wallet',
+                      subtitle: isDe
+                          ? 'Guthaben und Gutscheine ansehen'
+                          : 'View your credit and vouchers',
+                      onTap: _openMyVouchers,
+                      featured: true,
+                    ),
+                  ),
+                  SizedBox(
+                    width: cardWidth,
+                    child: actionCard(
+                      icon: Icons.stars_rounded,
+                      title: isDe ? 'Treuepunkte' : 'Loyalty Points',
+                      subtitle: isDe
+                          ? 'Punkte und Prämien entdecken'
+                          : 'Explore your points and rewards',
+                      onTap: _openLoyalty,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  // ===========================================================================
-  // 3. MEMBERSHIP PLANS SECTION
-  // ===========================================================================
+  // ---------------------------------------------------------------------------
+  // 3. MEMBERSHIP PLANS
+  // ---------------------------------------------------------------------------
 
   String _planAsset(int rank) => switch (rank % 3) {
     0 => 'assets/images/cinnamon plantation.jpg',
@@ -1013,52 +1207,48 @@ class _FamilyScreenState extends State<FamilyScreen> {
   };
 
   Widget _buildPlansSection(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final isDe = _isGerman;
 
     return Padding(
       key: _plansKey,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.card_membership_rounded,
-                size: 18,
-                color: AppTheme.brandGoldDark,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                isDe ? 'Mitgliedschaftspläne' : 'Membership Plans',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary(context),
-                ),
-              ),
-            ],
+          _sectionHeading(
+            context,
+            eyebrow: 'CHOOSE YOUR EXPERIENCE',
+            title: isDe ? 'Mitgliedschaftspläne' : 'Membership plans',
+            description: isDe
+                ? 'Wählen Sie den passenden Plan für Ihren Alltag.'
+                : 'Find the membership that fits your lifestyle.',
           ),
-          const SizedBox(height: 10),
           if (_plans.isEmpty)
             Container(
-              padding: const EdgeInsets.all(20),
+              width: double.infinity,
+              padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: AppTheme.cardSubtleColor(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderColor(context)),
+                color: _surface(context),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _border(context)),
               ),
-              child: Center(
-                child: Text(
-                  isDe
-                      ? 'Derzeit sind keine Pläne verfügbar.'
-                      : 'No membership plans available currently.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.textSecondary(context),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.spa_outlined, color: _gold, size: 28),
+                  const SizedBox(height: 9),
+                  Text(
+                    isDe
+                        ? 'Derzeit sind keine Pläne verfügbar.'
+                        : 'No membership plans available currently.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _secondaryText(context),
+                      fontSize: 12,
+                    ),
                   ),
-                ),
+                ],
               ),
             )
           else
@@ -1077,221 +1267,297 @@ class _FamilyScreenState extends State<FamilyScreen> {
   ) {
     final isDark = AppTheme.isDark(context);
     final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final isDe = _isGerman;
 
-    final benefits = (plan['benefits'] as List<dynamic>? ?? const []);
+    final rawBenefits = plan['benefits'];
+    final benefits = rawBenefits is List ? rawBenefits : const [];
 
-    final priceCents = (plan['price_cents'] as num?)?.toInt();
-
-    final creditCents = (plan['credit_cents'] as num?)?.toInt();
+    final priceCents = _asInt(plan['price_cents']);
+    final creditCents = _asInt(plan['credit_cents']);
 
     final discountPercent =
-        (plan['discount_percent'] as num?)?.toDouble() ??
-        (plan['discount_percentage'] as num?)?.toDouble();
+        _asDouble(plan['discount_percent']) ??
+        _asDouble(plan['discount_percentage']);
 
-    final durationMonths = (plan['duration_months'] as num?)?.toInt();
+    final durationMonths = _asInt(plan['duration_months']);
+    final planId = _asInt(plan['id']);
 
-    final planId = plan['id'];
+    final planName = plan['name']?.toString().trim();
+    final planDescription = plan['description']?.toString().trim();
 
-    // These fields are localized by the backend customer API.
-    // The backend returns German as the fallback when a translation is absent.
-    final planName = (plan['name'] as String?)?.trim();
-    final planDescription = (plan['description'] as String?)?.trim();
+    final membership = _membership;
+    final membershipPlan = _toStringMap(membership?['plan']);
+
+    final membershipPlanId =
+        _asInt(membership?['plan_id']) ?? _asInt(membershipPlan?['id']);
 
     final isCurrent =
         _isActiveMember &&
-        ((_membership!['plan_id'] != null &&
-                _membership!['plan_id'] == planId) ||
-            ((_membership!['plan'] as Map<String, dynamic>?)?['id'] == planId));
+        membershipPlanId != null &&
+        membershipPlanId == planId;
 
-    final purchaseBlocked = membershipBlocksJoining(_membership);
-
-    final variantId = (plan['variant_id'] as num?)?.toInt();
+    final purchaseBlocked = membershipBlocksJoining(membership);
+    final variantId = _asInt(plan['variant_id']);
 
     final canPurchasePlan =
-        priceCents != null && (planId is num || variantId != null);
+        priceCents != null && (planId != null || variantId != null);
 
     final durationText = durationMonths != null && durationMonths > 0
         ? (isDe ? '$durationMonths Monate' : '$durationMonths Months')
         : (isDe ? 'Jahresplan' : 'Annual Plan');
 
+    final cardBackground = isDark ? const Color(0xFF19231D) : _paper;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 17),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF132018) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: cardBackground,
+        borderRadius: BorderRadius.circular(21),
         border: Border.all(
-          color: isCurrent
-              ? AppTheme.brandGold
-              : AppTheme.brandGold.withValues(alpha: 0.35),
-          width: isCurrent ? 1.8 : 1.1,
+          color: isCurrent ? _gold : _border(context),
+          width: isCurrent ? 1.6 : 1,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
+            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.055),
+            blurRadius: 18,
+            offset: const Offset(0, 7),
           ),
         ],
       ),
-      clipBehavior: Clip.antiAlias,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Visual Image Header Banner.
-          Container(
-            height: 76,
-            decoration: BoxDecoration(
-              image: DecorationImage(
-                image: AssetImage(_planAsset(rank)),
-                fit: BoxFit.cover,
-              ),
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.black.withValues(alpha: 0.78),
-                    Colors.black.withValues(alpha: 0.45),
-                  ],
+          // Image-led plan header.
+          SizedBox(
+            height: 126,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(
+                  _planAsset(rank),
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Container(
+                    color: _forest,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.spa_rounded,
+                      color: _gold,
+                      size: 32,
+                    ),
+                  ),
                 ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          planName?.isNotEmpty == true ? planName! : 'Plan',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        Text(
-                          durationText,
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11.5,
-                          ),
-                        ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.78),
+                        Colors.black.withValues(alpha: 0.18),
                       ],
                     ),
                   ),
-                  if (isCurrent)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                ),
+                Positioned(
+                  left: 16,
+                  top: 13,
+                  right: 13,
+                  bottom: 13,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _gold.withValues(alpha: 0.95),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                durationText.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF27392D),
+                                  fontSize: 8,
+                                  letterSpacing: 0.7,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (isCurrent)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _gold,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                l10n?.currentPlan ?? 'ACTIVE',
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  color: Color(0xFF263D30),
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.brandGold,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        l10n?.currentPlan ?? 'ACTIVE',
+                      const SizedBox(height: 15),
+                      Text(
+                        planName?.isNotEmpty == true ? planName! : 'Plan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          color: Color(0xFF1B4332),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
                         ),
                       ),
-                    )
-                  else if (priceCents != null)
-                    Text(
-                      formatCents(priceCents),
-                      style: const TextStyle(
-                        color: AppTheme.brandGold,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                      const SizedBox(height: 5),
+                      _goldLine(width: 30),
+                    ],
+                  ),
+                ),
+                if (priceCents != null && !isCurrent)
+                  Positioned(
+                    right: 12,
+                    bottom: 11,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8F1E4),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _gold.withValues(alpha: 0.7)),
+                      ),
+                      child: Text(
+                        formatCents(priceCents),
+                        style: const TextStyle(
+                          color: Color(0xFF263D30),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
-                ],
-              ),
+                  ),
+              ],
             ),
           ),
 
           // Plan details and benefits.
           Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                  spacing: 7,
+                  runSpacing: 7,
                   children: [
                     if (creditCents != null && creditCents > 0)
-                      _badge(
-                        Icons.account_balance_wallet_outlined,
-                        '${isDe ? 'Einkaufsguthaben' : 'Shopping Credit'} · ${formatCents(creditCents)}',
-                        AppTheme.brandGold.withValues(alpha: 0.18),
-                        AppTheme.brandGoldDark,
+                      _valueBadge(
+                        context,
+                        icon: Icons.account_balance_wallet_outlined,
+                        label:
+                            '${isDe ? 'Guthaben' : 'Shopping credit'} · ${formatCents(creditCents)}',
                       ),
                     if (discountPercent != null && discountPercent > 0)
-                      _badge(
-                        Icons.sell_outlined,
-                        '${discountPercent.toStringAsFixed(0)}% OFF',
-                        AppTheme.primaryGreen.withValues(alpha: 0.12),
-                        isDark ? AppTheme.leafGreen : AppTheme.primaryGreen,
+                      _valueBadge(
+                        context,
+                        icon: Icons.sell_outlined,
+                        label:
+                            '${discountPercent.toStringAsFixed(0)}% ${isDe ? 'Rabatt' : 'discount'}',
                       ),
                   ],
                 ),
 
-                // Localized plan description.
                 if (planDescription != null && planDescription.isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(
                     planDescription,
                     style: TextStyle(
+                      color: _secondaryText(context),
                       fontSize: 12,
-                      height: 1.45,
-                      color: AppTheme.textSecondary(context),
+                      height: 1.5,
                     ),
                   ),
                 ],
 
-                const SizedBox(height: 10),
-
-                for (final b in benefits.take(_previewCount))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: BenefitLine(
-                      benefit: b is Map<String, dynamic>
-                          ? b
-                          : {'kind': 'perk', 'description': b.toString()},
-                      color: accent,
+                if (benefits.isNotEmpty) ...[
+                  const SizedBox(height: 13),
+                  Text(
+                    isDe ? 'IHRE VORTEILE' : 'MEMBERSHIP BENEFITS',
+                    style: const TextStyle(
+                      color: _deepGold,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.4,
                     ),
                   ),
+                  const SizedBox(height: 9),
+                  for (final benefit in benefits.take(_previewCount))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: BenefitLine(
+                        benefit: benefit is Map<String, dynamic>
+                            ? benefit
+                            : {
+                                'kind': 'perk',
+                                'description': benefit.toString(),
+                              },
+                        color: accent,
+                      ),
+                    ),
+                ],
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 15),
 
+                // Buttons remain in a bounded row and support longer labels.
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () => _openPlan(plan, accent),
                         style: OutlinedButton.styleFrom(
+                          foregroundColor: _primaryText(context),
                           side: BorderSide(
-                            color: AppTheme.brandGold.withValues(alpha: 0.5),
+                            color: _gold.withValues(alpha: 0.75),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 5,
                           ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
                         ),
                         child: Text(
-                          l10n?.viewDetails ?? 'Details',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.textPrimary(context),
+                          l10n?.viewDetails ?? 'View details',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -1304,23 +1570,34 @@ class _FamilyScreenState extends State<FamilyScreen> {
                             ? null
                             : () => _quickJoin(plan),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryGreen,
-                          foregroundColor: AppTheme.brandGold,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          backgroundColor: _forest,
+                          disabledBackgroundColor: isDark
+                              ? Colors.white12
+                              : const Color(0xFFE4E1D9),
+                          foregroundColor: const Color(0xFFE8CC97),
+                          disabledForegroundColor: isDark
+                              ? Colors.white38
+                              : Colors.black38,
                           elevation: 0,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
                         child: Text(
                           isCurrent
                               ? (l10n?.currentPlan ?? 'Active')
                               : purchaseBlocked
                               ? (isDe ? 'Nicht verfügbar' : 'Unavailable')
-                              : (l10n?.joinNow ?? 'Join Plan'),
+                              : (l10n?.joinNow ?? 'Join plan'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -1335,24 +1612,40 @@ class _FamilyScreenState extends State<FamilyScreen> {
     );
   }
 
-  Widget _badge(IconData icon, String label, Color bg, Color fg) {
+  Widget _valueBadge(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+  }) {
+    final isDark = AppTheme.isDark(context);
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      constraints: const BoxConstraints(maxWidth: 280),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
+        color: isDark ? _gold.withValues(alpha: 0.13) : const Color(0xFFF2EBDD),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 13, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: fg,
+          Icon(
+            icon,
+            size: 14,
+            color: isDark ? const Color(0xFFE3C38F) : _deepGold,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: isDark ? const Color(0xFFE3C38F) : _deepGold,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ],
@@ -1360,315 +1653,20 @@ class _FamilyScreenState extends State<FamilyScreen> {
     );
   }
 
-  // ===========================================================================
-  // 4. GIFT VOUCHERS SECTION
-  // ===========================================================================
-
-  Widget _buildVouchersSection(BuildContext context) {
-    final isDark = AppTheme.isDark(context);
-    final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
-
-    return Padding(
-      key: _vouchersKey,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.card_giftcard_rounded,
-                size: 18,
-                color: AppTheme.brandGoldDark,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n?.giftVouchers ?? 'Gift Vouchers',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppTheme.textPrimary(context),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Gifting Showcase Card with Asset Image.
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF132018) : const Color(0xFFFBF8F2),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: AppTheme.brandGold.withValues(alpha: 0.4),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 96,
-                  height: 96,
-                  child: Image.asset(
-                    'assets/images/harmonie_set_for_her.webp',
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n?.giftVoucherPromoTitle ??
-                              'The Gift of Ceylon Wellness',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: AppTheme.textPrimary(context),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          isDe
-                              ? 'Sofortige E-Mail-Lieferung · 0% MwSt. · Kein Verfall'
-                              : 'Instant email delivery · 0% VAT · Never expires',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppTheme.textSecondary(context),
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          if (_voucherAmounts.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppTheme.cardSubtleColor(context),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppTheme.borderColor(context)),
-              ),
-              child: Center(
-                child: Text(
-                  isDe
-                      ? 'Keine Gutscheinbeträge verfügbar.'
-                      : 'No voucher denominations available.',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: AppTheme.textSecondary(context),
-                  ),
-                ),
-              ),
-            )
-          else
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _voucherAmounts.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.05,
-              ),
-              itemBuilder: (context, index) =>
-                  _buildVoucherCard(context, _voucherAmounts[index]),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVoucherCard(BuildContext context, VoucherAmountData amount) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final isDark = AppTheme.isDark(context);
-    final l10n = AppLocalizations.of(context);
-
-    final priceCents = (amount['price_cents'] as num?)?.toInt();
-
-    final name = amount['name'] as String? ?? 'Gift Voucher';
-
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [const Color(0xFF1B1C20), const Color(0xFF121316)]
-              : [Colors.white, const Color(0xFFFBF8F1)],
-        ),
-        border: Border.all(
-          color: AppTheme.brandGold.withValues(alpha: isDark ? 0.45 : 0.55),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.brandGold.withValues(alpha: isDark ? 0.10 : 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _showBuyVoucherSheet(amount),
-          child: Stack(
-            children: [
-              // Subtle Decorative Gold Watermark.
-              Positioned(
-                right: -14,
-                top: -14,
-                child: Icon(
-                  Icons.spa_rounded,
-                  size: 76,
-                  color: AppTheme.brandGold.withValues(
-                    alpha: isDark ? 0.07 : 0.09,
-                  ),
-                ),
-              ),
-
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                AppTheme.brandGold.withValues(alpha: 0.25),
-                                AppTheme.brandGoldDark.withValues(alpha: 0.15),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: AppTheme.brandGold.withValues(alpha: 0.35),
-                            ),
-                          ),
-                          child: const Icon(
-                            Icons.card_giftcard_rounded,
-                            size: 16,
-                            color: AppTheme.brandGoldDark,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.brandGold.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'GIFT CARD',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                              color: AppTheme.brandGoldDark,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const Spacer(),
-
-                    Text(
-                      priceCents != null
-                          ? formatCents(priceCents, locale)
-                          : '—',
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.5,
-                        color: isDark
-                            ? AppTheme.brandGold
-                            : AppTheme.brandGoldDark,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.textPrimary(context),
-                      ),
-                    ),
-
-                    const Spacer(),
-
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => _showBuyVoucherSheet(amount),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.brandGold,
-                          foregroundColor: const Color(0xFF141417),
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                        child: Text(
-                          l10n?.buyVoucher ?? 'Buy Voucher',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ===========================================================================
+  // ---------------------------------------------------------------------------
   // MAIN BUILD
-  // ===========================================================================
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final isDe = _isGerman;
 
     Widget body;
 
     if (_loading && _data == null) {
       body = const Center(
-        child: CircularProgressIndicator(
-          color: AppTheme.brandGold,
-          strokeWidth: 2.5,
-        ),
+        child: CircularProgressIndicator(color: _gold, strokeWidth: 2.5),
       );
     } else if (_error != null && _data == null) {
       body = Center(
@@ -1677,21 +1675,21 @@ class _FamilyScreenState extends State<FamilyScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.spa_rounded,
-                size: 48,
-                color: AppTheme.primaryGreen,
-              ),
+              const Icon(Icons.spa_rounded, size: 48, color: _gold),
               const SizedBox(height: 12),
-              Text(_error!, textAlign: TextAlign.center),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _primaryText(context)),
+              ),
               const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: _load,
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Retry'),
+                label: Text(l10n?.retry ?? 'Retry'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryGreen,
-                  foregroundColor: AppTheme.brandGold,
+                  backgroundColor: _forest,
+                  foregroundColor: const Color(0xFFE8CC97),
                 ),
               ),
             ],
@@ -1701,196 +1699,36 @@ class _FamilyScreenState extends State<FamilyScreen> {
     } else {
       body = RefreshIndicator(
         onRefresh: _load,
-        color: AppTheme.brandGold,
+        color: _deepGold,
         child: ListView(
           controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
+          padding: const EdgeInsets.only(bottom: 20),
           children: [
             _buildHeroSection(context),
             _buildQuickActionStrip(context),
             _buildPlansSection(context),
-            _buildVouchersSection(context),
+            const SizedBox(height: 12),
           ],
         ),
       );
     }
 
     return Scaffold(
+      backgroundColor: _pageBackground(context),
       appBar: AppHeader(
         title: l10n?.familyTitle ?? 'Ayubo Family',
-        subtitle: isDe ? 'Privilegien & Geschenke' : 'Privileges & Gifting',
+        subtitle:
+            l10n?.familySubtitle ??
+            (isDe
+                ? 'Exklusive Bio-Wellness-Mitgliedschaft'
+                : 'Exclusive organic wellness membership'),
         user: _user,
         showBackButton: Navigator.canPop(context),
         onProfileClosed: _load,
       ),
       body: body,
       bottomNavigationBar: AppBottomBar(currentIndex: 2, user: _user),
-    );
-  }
-}
-
-// =============================================================================
-// MODAL SHEET: VOUCHER QUANTITY & PURCHASE
-// =============================================================================
-
-class _VoucherPurchaseSheet extends StatefulWidget {
-  final VoucherAmountData amount;
-  final ValueChanged<int> onConfirm;
-
-  const _VoucherPurchaseSheet({required this.amount, required this.onConfirm});
-
-  @override
-  State<_VoucherPurchaseSheet> createState() => _VoucherPurchaseSheetState();
-}
-
-class _VoucherPurchaseSheetState extends State<_VoucherPurchaseSheet> {
-  static const _max = 10;
-
-  int _quantity = 1;
-
-  @override
-  Widget build(BuildContext context) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
-
-    final priceCents = (widget.amount['price_cents'] as num?)?.toInt() ?? 0;
-
-    final name = widget.amount['name'] as String? ?? 'Gift Voucher';
-
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        20 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF132018) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        border: Border(
-          top: BorderSide(
-            color: AppTheme.brandGold.withValues(alpha: 0.5),
-            width: 1.5,
-          ),
-        ),
-      ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                const Icon(
-                  Icons.card_giftcard_rounded,
-                  color: AppTheme.primaryGreen,
-                  size: 24,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                      Text(
-                        '${formatCents(priceCents, locale)} · ${isDe ? 'Sofort per E-Mail' : 'Instant Email Delivery'}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: AppTheme.textSecondary(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  isDe ? 'Menge' : 'Quantity',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _quantity > 1
-                      ? () => setState(() => _quantity--)
-                      : null,
-                  icon: const Icon(
-                    Icons.remove_circle_outline,
-                    color: AppTheme.primaryGreen,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    '$_quantity',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: _quantity < _max
-                      ? () => setState(() => _quantity++)
-                      : null,
-                  icon: const Icon(
-                    Icons.add_circle_outline,
-                    color: AppTheme.primaryGreen,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => widget.onConfirm(_quantity),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryGreen,
-                  foregroundColor: AppTheme.brandGold,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  elevation: 0,
-                ),
-                child: Text(
-                  '${isDe ? 'In den Warenkorb' : 'Add to Cart'} · ${formatCents(priceCents * _quantity, locale)}',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

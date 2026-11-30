@@ -10,13 +10,13 @@ import '../widgets/loading_button.dart';
 class AddressFormScreen extends StatefulWidget {
   final Map<String, dynamic>? address; // null = add, otherwise edit
   final String defaultRecipient;
-  final String initialType; // 'shipping' or 'billing' for a new address
+  final ApiService? api;
 
   const AddressFormScreen({
     super.key,
     this.address,
     this.defaultRecipient = '',
-    this.initialType = 'shipping',
+    this.api,
   });
 
   @override
@@ -49,9 +49,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     text: (widget.address?['region'] as String?) ?? '',
   );
 
-  late String _type =
-      (widget.address?['address_type'] as String?) ?? widget.initialType;
-  late final String _originalType = _type;
   late String _country = (widget.address?['country_code'] as String?) ?? 'DE';
   late bool _default = widget.address?['is_default'] == true;
   late final bool _wasDefault = _default;
@@ -100,7 +97,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   }
 
   bool _isFieldKey(String k) => const {
-    'address_type',
     'recipient',
     'company',
     'street',
@@ -125,7 +121,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     String? orNull(String s) => s.trim().isEmpty ? null : s.trim();
 
     final body = <String, dynamic>{
-      'address_type': _type,
       'recipient': _recipient.text.trim(),
       'company': orNull(_company.text),
       'street': _street.text.trim(),
@@ -137,14 +132,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       if (_default) 'is_default': true,
     };
 
+    final api = widget.api ?? ApiService.instance;
     try {
       if (_editing) {
-        await ApiService.instance.updateAddress(
-          widget.address!['id'] as int,
-          body,
-        );
+        await api.updateAddress(widget.address!['id'] as int, body);
       } else {
-        await ApiService.instance.createAddress(body);
+        await api.createAddress(body);
       }
 
       if (!mounted) return;
@@ -226,7 +219,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final typeChanged = _type != _originalType;
 
     final countryItems = [
       for (final c in countries)
@@ -244,8 +236,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     return Scaffold(
       appBar: AppHeader(
         title: _editing
-            ? (isDe ? 'Adresse bearbeiten' : 'Edit Address')
-            : (isDe ? 'Neue Adresse' : 'Add Address'),
+            ? (l10n?.editShippingAddress ?? 'Edit shipping address')
+            : (l10n?.addShippingAddress ?? 'Add shipping address'),
         subtitle: isDe
             ? 'Liefer- & Kontaktdaten'
             : 'Delivery & contact details',
@@ -256,55 +248,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         child: ListView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
           children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(
-                  value: 'shipping',
-                  label: Text('Shipping'),
-                  icon: Icon(Icons.local_shipping_outlined),
-                ),
-                ButtonSegment(
-                  value: 'billing',
-                  label: Text('Billing'),
-                  icon: Icon(Icons.receipt_long_outlined),
-                ),
-              ],
-              style: ButtonStyle(
-                backgroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return AppTheme.brandGold.withValues(alpha: 0.25);
-                  }
-                  return isDark ? AppTheme.surfaceDark : Colors.white;
-                }),
-                foregroundColor: WidgetStateProperty.resolveWith((states) {
-                  if (states.contains(WidgetState.selected)) {
-                    return AppTheme.brandGoldDark;
-                  }
-                  return scheme.onSurface;
-                }),
-                side: WidgetStateProperty.all(
-                  BorderSide(color: AppTheme.brandGold.withValues(alpha: 0.4)),
-                ),
-              ),
-              selected: {_type},
-              onSelectionChanged: (s) => setState(() {
-                _type = s.first;
-                if (_editing) {
-                  _default = _type == _originalType ? _wasDefault : false;
-                }
-              }),
-            ),
-            if (_serverErrors['address_type'] != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _serverErrors['address_type']!,
-                  style: TextStyle(color: scheme.error, fontSize: 12),
-                ),
-              ),
-
-            const SizedBox(height: 24),
-
             _text(
               'recipient',
               'Recipient Name',
@@ -420,33 +363,37 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
                   color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
                 ),
               ),
-              child: SwitchListTile.adaptive(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                activeThumbColor: AppTheme.brandGold,
-                activeTrackColor: AppTheme.primaryGreen,
-                title: Text(
-                  'Use as default ${_type == 'shipping' ? 'shipping' : 'billing'} address',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
+              child: Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile.adaptive(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
                   ),
+                  activeThumbColor: AppTheme.brandGold,
+                  activeTrackColor: AppTheme.primaryGreen,
+                  title: Text(
+                    l10n?.defaultShippingAddress ??
+                        'Use as default shipping address',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  subtitle: _wasDefault
+                      ? Text(
+                          'To change default, mark another address as default.',
+                          style: TextStyle(
+                            color: scheme.onSurface.withValues(alpha: 0.55),
+                            fontSize: 12,
+                          ),
+                        )
+                      : null,
+                  value: _default,
+                  onChanged: _wasDefault
+                      ? null
+                      : (v) => setState(() => _default = v),
                 ),
-                subtitle: _wasDefault && !typeChanged
-                    ? Text(
-                        'To change default, mark another address as default.',
-                        style: TextStyle(
-                          color: scheme.onSurface.withValues(alpha: 0.55),
-                          fontSize: 12,
-                        ),
-                      )
-                    : null,
-                value: _default,
-                onChanged: _wasDefault && !typeChanged
-                    ? null
-                    : (v) => setState(() => _default = v),
               ),
             ),
 

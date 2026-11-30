@@ -9,6 +9,28 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get paypalInstructions =>
+      'Bestätigen Sie die Zahlung bei PayPal. Kehren Sie dann hierher zurück und bestätigen Sie die Zahlung. Nach einem Abbruch können Sie unter „Meine Bestellungen“ fortfahren.';
+
+  @override
+  String get paypalOpen => 'PayPal öffnen';
+
+  @override
+  String get paypalConfirm => 'PayPal-Zahlung bestätigen';
+
+  @override
+  String get paypalApprovalUnavailable =>
+      'PayPal hat keinen gültigen Freigabelink bereitgestellt. Versuchen Sie es erneut, um diese Zahlung fortzusetzen.';
+
+  @override
+  String get paypalOpenFailed =>
+      'PayPal konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.';
+
+  @override
+  String get paypalNotConfirmed =>
+      'Die Zahlung ist noch nicht bestätigt. Wenn Sie sie bei PayPal freigegeben haben, versuchen Sie die Bestätigung erneut.';
+
+  @override
   String get appTitle => 'Ayubo Organics';
 
   @override
@@ -181,10 +203,19 @@ class AppLocalizationsDe extends AppLocalizations {
   String get shippingAddress => 'Lieferadresse';
 
   @override
-  String get billingAddress => 'Rechnungsadresse';
+  String get savedAddresses => 'Lieferadressen';
 
   @override
-  String get savedAddresses => 'Lieferadressen';
+  String get addShippingAddress => 'Lieferadresse hinzufügen';
+
+  @override
+  String get editShippingAddress => 'Lieferadresse bearbeiten';
+
+  @override
+  String get selectShippingAddress => 'Wählen Sie eine Lieferadresse aus.';
+
+  @override
+  String get defaultShippingAddress => 'Als Standard-Lieferadresse verwenden';
 
   @override
   String get addAddress => 'Neue Adresse hinzufügen';
@@ -224,6 +255,27 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get payPal => 'PayPal';
+
+  @override
+  String get checkoutPaymentProvider => 'Zusätzliche Zahlungsmethode';
+
+  @override
+  String get checkoutCreditPayment => 'Mitgliedsguthaben und Gutscheine';
+
+  @override
+  String get checkoutPaymentCovered =>
+      'Mitgliedsguthaben oder Gutscheine decken den gesamten Betrag ab.';
+
+  @override
+  String get checkoutPayWithVouchers => 'Mit Gutscheinen bezahlen';
+
+  @override
+  String get checkoutVoucherMembershipConflict =>
+      'Deaktivieren Sie das Mitgliedsguthaben, um einen Gutschein einzulösen.';
+
+  @override
+  String get checkoutPayPalUnavailable =>
+      'PayPal ist in diesem Shop nicht verfügbar. Sie finden Ihre Bestellung unter „Meine Bestellungen“.';
 
   @override
   String get walletCredit => 'Guthaben / Wallet';
@@ -402,16 +454,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get payWithMembership => 'Mit Mitgliedschaft bezahlen';
 
   @override
-  String get sameAsDeliveryAddress => 'Entspricht der Lieferadresse';
-
-  @override
-  String get defaultBillingAddress => 'Meine Standard-Rechnungsadresse';
-
-  @override
   String get addDeliveryAddress => 'Lieferadresse hinzufügen';
-
-  @override
-  String get addBillingAddress => 'Rechnungsadresse hinzufügen';
 
   @override
   String get voucherCode => 'Gutscheincode';
@@ -947,6 +990,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get adminImages => 'Bilder';
 
   @override
+  String get adminCategoryImage => 'Kategoriebild';
+
+  @override
+  String get adminCategoryChooseImage => 'Bild auswählen';
+
+  @override
+  String get adminCategoryReplaceImage => 'Bild ersetzen';
+
+  @override
+  String get adminCategoryRemoveImage => 'Bild entfernen';
+
+  @override
+  String get adminCategoryImageTypes =>
+      'Es sind nur JPEG-, PNG- und WebP-Bilder erlaubt.';
+
+  @override
+  String get adminCategoryImageFailed =>
+      'Das Bild konnte nicht hochgeladen werden.';
+
+  @override
+  String get adminCategoryImageUnavailable =>
+      'Wählen Sie ein verfügbares Bild aus.';
+
+  @override
   String get adminStock => 'Lagerbestand';
 
   @override
@@ -1399,4 +1466,133 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get adminMakeMain => 'Als Hauptbild';
+
+  @override
+  String get navGiftVouchers => 'Gutscheine';
+
+  @override
+  String get giftVouchersSubtitle =>
+      'Verschenken Sie natürliches Wohlbefinden.';
+
+  @override
+  String get giftVoucherHeroTitle =>
+      'Ein liebevolles Geschenk für jeden Anlass';
+
+  @override
+  String get giftVoucherHeroBody =>
+      'Lassen Sie Ihre Liebsten ihre liebsten Ayubo Organics Produkte selbst auswählen.';
+
+  @override
+  String get exploreGiftVouchers => 'Gutscheine entdecken';
+
+  @override
+  String get myVouchersWalletTitle => 'Meine Gutscheine & Wallet';
+
+  @override
+  String get myVouchersWalletDesc =>
+      'Verfügbare Gutscheine ansehen, Guthaben prüfen und Geschenkguthaben verwalten.';
+
+  @override
+  String get viewMyVouchers => 'Meine Gutscheine ansehen';
+
+  @override
+  String get myVouchersAuthTitle => 'Meine Gutscheine & Wallet';
+
+  @override
+  String get myVouchersAuthMessage =>
+      'Melden Sie sich an oder erstellen Sie ein Konto, um Ihre Gutscheine und Guthaben anzuzeigen.';
+
+  @override
+  String get chooseGiftVoucherTitle => 'Wählen Sie Ihren Geschenkgutschein';
+
+  @override
+  String get chooseGiftVoucherDesc =>
+      'Wählen Sie einen passenden Gutscheinbetrag aus.';
+
+  @override
+  String get selectVoucher => 'Gutschein wählen';
+
+  @override
+  String get howItWorksTitle => 'So funktioniert\'s';
+
+  @override
+  String get howItWorksStep1Title => 'Gutschein wählen';
+
+  @override
+  String get howItWorksStep1Desc =>
+      'Wählen Sie den gewünschten Gutscheinbetrag.';
+
+  @override
+  String get howItWorksStep2Title => 'In den Warenkorb';
+
+  @override
+  String get howItWorksStep2Desc =>
+      'Legen Sie den Gutschein in Ihren Warenkorb.';
+
+  @override
+  String get howItWorksStep3Title => 'Kauf abschließen';
+
+  @override
+  String get howItWorksStep3Desc =>
+      'Schließen Sie Ihren Einkauf an der Kasse ab.';
+
+  @override
+  String get whyAyuboVoucherTitle => 'Warum ein Ayubo Geschenkgutschein?';
+
+  @override
+  String get whyAyuboBenefit1 =>
+      'Ein liebevolles Geschenk für Wellness-Liebhaber';
+
+  @override
+  String get whyAyuboBenefit2 => 'Flexible Gutscheinbeträge';
+
+  @override
+  String get whyAyuboBenefit3 => 'Bequem natürliche Produkte verschenken';
+
+  @override
+  String get whyAyuboBenefit4 => 'Ein unkompliziertes Einkaufserlebnis';
+
+  @override
+  String get giftVoucherClosingTitle =>
+      'Machen Sie jemandem eine natürliche Freude.';
+
+  @override
+  String get giftVoucherHighlights =>
+      'Sofortige E-Mail-Lieferung · 0% MwSt. · Kein Verfall';
+
+  @override
+  String get giftVoucherInfoBody =>
+      'Wird nach Zahlung sofort per E-Mail geliefert. Keine Versandkosten, 0% MwSt. und für alle Bio-Produkte einlösbar.';
+
+  @override
+  String get noVoucherAmounts => 'Keine Gutscheinbeträge verfügbar.';
+
+  @override
+  String get voucherLoadError =>
+      'Geschenkgutscheine konnten nicht geladen werden.';
+
+  @override
+  String get voucherCardTag => 'GUTSCHEIN';
+
+  @override
+  String get purchaseGiftVoucherTitle => 'Geschenkgutschein kaufen';
+
+  @override
+  String purchaseGiftVoucherMessage(String name) {
+    return 'Melden Sie sich an oder erstellen Sie ein Konto, um „$name“ zu kaufen.';
+  }
+
+  @override
+  String get voucherUnavailable =>
+      'Dieser Gutscheinbetrag ist derzeit nicht verfügbar.';
+
+  @override
+  String voucherAddedToCartMessage(int quantity, String price) {
+    return '$quantity × $price Gutschein hinzugefügt.';
+  }
+
+  @override
+  String maxVouchersNote(int max) {
+    return 'Max. $max pro Bestellung';
+  }
 }

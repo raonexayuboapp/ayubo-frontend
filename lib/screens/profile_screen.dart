@@ -1044,7 +1044,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: AppBottomBar(currentIndex: 4, user: widget.user),
+      bottomNavigationBar: AppBottomBar(currentIndex: -1, user: widget.user),
     );
   }
 }
