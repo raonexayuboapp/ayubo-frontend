@@ -98,6 +98,42 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
+  /// No description provided for @paypalInstructions.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve in PayPal, then return here and confirm payment. If you cancel in PayPal, you can leave and resume from My Orders.'**
+  String get paypalInstructions;
+
+  /// No description provided for @paypalOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open PayPal'**
+  String get paypalOpen;
+
+  /// No description provided for @paypalConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm PayPal payment'**
+  String get paypalConfirm;
+
+  /// No description provided for @paypalApprovalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'PayPal did not provide a valid approval link. Try again to resume this payment.'**
+  String get paypalApprovalUnavailable;
+
+  /// No description provided for @paypalOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open PayPal. Please try again.'**
+  String get paypalOpenFailed;
+
+  /// No description provided for @paypalNotConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment is not confirmed yet. If you approved in PayPal, try confirming again.'**
+  String get paypalNotConfirmed;
+
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
@@ -440,17 +476,35 @@ abstract class AppLocalizations {
   /// **'Shipping Address'**
   String get shippingAddress;
 
-  /// No description provided for @billingAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Billing Address'**
-  String get billingAddress;
-
   /// No description provided for @savedAddresses.
   ///
   /// In en, this message translates to:
-  /// **'Delivery Addresses'**
+  /// **'Shipping addresses'**
   String get savedAddresses;
+
+  /// No description provided for @addShippingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Add shipping address'**
+  String get addShippingAddress;
+
+  /// No description provided for @editShippingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit shipping address'**
+  String get editShippingAddress;
+
+  /// No description provided for @selectShippingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a shipping address.'**
+  String get selectShippingAddress;
+
+  /// No description provided for @defaultShippingAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Use as default shipping address'**
+  String get defaultShippingAddress;
 
   /// No description provided for @addAddress.
   ///
@@ -529,6 +583,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'PayPal'**
   String get payPal;
+
+  /// No description provided for @checkoutPaymentProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'Additional Payment Method'**
+  String get checkoutPaymentProvider;
+
+  /// No description provided for @checkoutCreditPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership and Voucher Payment'**
+  String get checkoutCreditPayment;
+
+  /// No description provided for @checkoutPaymentCovered.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership credit or vouchers fully cover your order.'**
+  String get checkoutPaymentCovered;
+
+  /// No description provided for @checkoutPayWithVouchers.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with Vouchers'**
+  String get checkoutPayWithVouchers;
+
+  /// No description provided for @checkoutVoucherMembershipConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off membership credit to use a voucher.'**
+  String get checkoutVoucherMembershipConflict;
+
+  /// No description provided for @checkoutPayPalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'PayPal is unavailable on this shop. You can return to your order in My Orders.'**
+  String get checkoutPayPalUnavailable;
 
   /// No description provided for @walletCredit.
   ///
@@ -869,38 +959,20 @@ abstract class AppLocalizations {
   /// No description provided for @payNormally.
   ///
   /// In en, this message translates to:
-  /// **'Pay normally'**
+  /// **'Pay Normally'**
   String get payNormally;
 
   /// No description provided for @payWithMembership.
   ///
   /// In en, this message translates to:
-  /// **'Pay with my membership'**
+  /// **'Pay with Membership'**
   String get payWithMembership;
-
-  /// No description provided for @sameAsDeliveryAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Same as the delivery address'**
-  String get sameAsDeliveryAddress;
-
-  /// No description provided for @defaultBillingAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'My default billing address'**
-  String get defaultBillingAddress;
 
   /// No description provided for @addDeliveryAddress.
   ///
   /// In en, this message translates to:
   /// **'Add delivery address'**
   String get addDeliveryAddress;
-
-  /// No description provided for @addBillingAddress.
-  ///
-  /// In en, this message translates to:
-  /// **'Add billing address'**
-  String get addBillingAddress;
 
   /// No description provided for @voucherCode.
   ///
@@ -1928,6 +2000,48 @@ abstract class AppLocalizations {
   /// **'Images'**
   String get adminImages;
 
+  /// No description provided for @adminCategoryImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Category image'**
+  String get adminCategoryImage;
+
+  /// No description provided for @adminCategoryChooseImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose image'**
+  String get adminCategoryChooseImage;
+
+  /// No description provided for @adminCategoryReplaceImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace image'**
+  String get adminCategoryReplaceImage;
+
+  /// No description provided for @adminCategoryRemoveImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get adminCategoryRemoveImage;
+
+  /// No description provided for @adminCategoryImageTypes.
+  ///
+  /// In en, this message translates to:
+  /// **'Only JPEG, PNG and WebP images are allowed.'**
+  String get adminCategoryImageTypes;
+
+  /// No description provided for @adminCategoryImageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The image could not be uploaded.'**
+  String get adminCategoryImageFailed;
+
+  /// No description provided for @adminCategoryImageUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an available image.'**
+  String get adminCategoryImageUnavailable;
+
   /// No description provided for @adminStock.
   ///
   /// In en, this message translates to:
@@ -2821,6 +2935,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Make main'**
   String get adminMakeMain;
+
+  /// No description provided for @navGiftVouchers.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift Vouchers'**
+  String get navGiftVouchers;
+
+  /// No description provided for @giftVouchersSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the gift of natural wellness.'**
+  String get giftVouchersSubtitle;
+
+  /// No description provided for @giftVoucherHeroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A Thoughtful Gift for Every Occasion'**
+  String get giftVoucherHeroTitle;
+
+  /// No description provided for @giftVoucherHeroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Let your loved ones choose their favourite Ayubo Organics products at their own pace.'**
+  String get giftVoucherHeroBody;
+
+  /// No description provided for @exploreGiftVouchers.
+  ///
+  /// In en, this message translates to:
+  /// **'Explore Gift Vouchers'**
+  String get exploreGiftVouchers;
+
+  /// No description provided for @myVouchersWalletTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Vouchers & Wallet'**
+  String get myVouchersWalletTitle;
+
+  /// No description provided for @myVouchersWalletDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'View your available vouchers, check their balances and manage your gift credits.'**
+  String get myVouchersWalletDesc;
+
+  /// No description provided for @viewMyVouchers.
+  ///
+  /// In en, this message translates to:
+  /// **'View My Vouchers'**
+  String get viewMyVouchers;
+
+  /// No description provided for @myVouchersAuthTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Vouchers & Wallet'**
+  String get myVouchersAuthTitle;
+
+  /// No description provided for @myVouchersAuthMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in or create an account to view your vouchers and balances.'**
+  String get myVouchersAuthMessage;
+
+  /// No description provided for @chooseGiftVoucherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Your Gift Voucher'**
+  String get chooseGiftVoucherTitle;
+
+  /// No description provided for @chooseGiftVoucherDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a voucher amount suitable for your recipient.'**
+  String get chooseGiftVoucherDesc;
+
+  /// No description provided for @selectVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Select Voucher'**
+  String get selectVoucher;
+
+  /// No description provided for @howItWorksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How It Works'**
+  String get howItWorksTitle;
+
+  /// No description provided for @howItWorksStep1Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a Voucher'**
+  String get howItWorksStep1Title;
+
+  /// No description provided for @howItWorksStep1Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the gift voucher amount you want.'**
+  String get howItWorksStep1Desc;
+
+  /// No description provided for @howItWorksStep2Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Cart'**
+  String get howItWorksStep2Title;
+
+  /// No description provided for @howItWorksStep2Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your selected voucher to your shopping cart.'**
+  String get howItWorksStep2Desc;
+
+  /// No description provided for @howItWorksStep3Title.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Your Purchase'**
+  String get howItWorksStep3Title;
+
+  /// No description provided for @howItWorksStep3Desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Proceed through the existing checkout process.'**
+  String get howItWorksStep3Desc;
+
+  /// No description provided for @whyAyuboVoucherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Why Choose an Ayubo Gift Voucher?'**
+  String get whyAyuboVoucherTitle;
+
+  /// No description provided for @whyAyuboBenefit1.
+  ///
+  /// In en, this message translates to:
+  /// **'A thoughtful gift for wellness lovers'**
+  String get whyAyuboBenefit1;
+
+  /// No description provided for @whyAyuboBenefit2.
+  ///
+  /// In en, this message translates to:
+  /// **'Flexible voucher amounts'**
+  String get whyAyuboBenefit2;
+
+  /// No description provided for @whyAyuboBenefit3.
+  ///
+  /// In en, this message translates to:
+  /// **'A convenient way to share natural products'**
+  String get whyAyuboBenefit3;
+
+  /// No description provided for @whyAyuboBenefit4.
+  ///
+  /// In en, this message translates to:
+  /// **'A simple purchasing experience'**
+  String get whyAyuboBenefit4;
+
+  /// No description provided for @giftVoucherClosingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Make someone\'s day a little more natural.'**
+  String get giftVoucherClosingTitle;
+
+  /// No description provided for @giftVoucherHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant email delivery · 0% VAT · Never expires'**
+  String get giftVoucherHighlights;
+
+  /// No description provided for @giftVoucherInfoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent digitally to your inbox after payment. No shipping fees, 0% VAT, and valid on all organic store products.'**
+  String get giftVoucherInfoBody;
+
+  /// No description provided for @noVoucherAmounts.
+  ///
+  /// In en, this message translates to:
+  /// **'No voucher denominations available.'**
+  String get noVoucherAmounts;
+
+  /// No description provided for @voucherLoadError.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to load gift vouchers.'**
+  String get voucherLoadError;
+
+  /// No description provided for @voucherCardTag.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFT CARD'**
+  String get voucherCardTag;
+
+  /// No description provided for @purchaseGiftVoucherTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Gift Voucher'**
+  String get purchaseGiftVoucherTitle;
+
+  /// No description provided for @purchaseGiftVoucherMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in or create an account to purchase the {name}.'**
+  String purchaseGiftVoucherMessage(String name);
+
+  /// No description provided for @voucherUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher denomination is currently unavailable.'**
+  String get voucherUnavailable;
+
+  /// No description provided for @voucherAddedToCartMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {quantity} × {price} voucher.'**
+  String voucherAddedToCartMessage(int quantity, String price);
+
+  /// No description provided for @maxVouchersNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Max {max} per order'**
+  String maxVouchersNote(int max);
 }
 
 class _AppLocalizationsDelegate

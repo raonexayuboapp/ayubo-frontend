@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../screens/products_screen.dart';
 import '../../theme/app_theme.dart';
+import '../product_image.dart';
 
 typedef CategoryData = Map<String, dynamic>;
 
@@ -186,7 +187,8 @@ class HomeCategoriesSection extends StatelessWidget {
               final cat = categories[index - 1];
               final catId = cat['id'] as int?;
               final catName = cat['name'] as String? ?? 'Category';
-              final imageAsset = _categoryImage(catName);
+              final imageUrl = cat['image_url'];
+              final uri = imageUrl is String ? Uri.tryParse(imageUrl) : null;
 
               return GestureDetector(
                 onTap: () => _openCategory(context, catId),
@@ -219,14 +221,23 @@ class HomeCategoriesSection extends StatelessWidget {
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
-                            Image.asset(
-                              imageAsset,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Center(
-                                child: Icon(
-                                  _categoryIcon(catName),
-                                  size: 24,
-                                  color: AppTheme.primaryGreen,
+                            ProductImage(
+                              url:
+                                  uri != null &&
+                                      (uri.scheme == 'https' ||
+                                          uri.scheme == 'http') &&
+                                      uri.host.isNotEmpty
+                                  ? imageUrl as String
+                                  : null,
+                              fallback: Image.asset(
+                                _categoryImage(catName),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Center(
+                                  child: Icon(
+                                    _categoryIcon(catName),
+                                    size: 24,
+                                    color: AppTheme.primaryGreen,
+                                  ),
                                 ),
                               ),
                             ),

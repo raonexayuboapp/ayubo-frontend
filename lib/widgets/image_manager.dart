@@ -16,11 +16,17 @@ class ImageManager extends StatefulWidget {
 
   final List<ProductImageData> images; // each: id, url, alt_text
   final ValueChanged<List<ProductImageData>> onChanged;
+  final bool singleImage;
+  final bool enabled;
+  final ValueChanged<bool>? onBusyChanged;
 
   const ImageManager({
     super.key,
     required this.images,
     required this.onChanged,
+    this.singleImage = false,
+    this.enabled = true,
+    this.onBusyChanged,
   });
 
   @override
@@ -35,45 +41,70 @@ class _ImageManagerState extends State<ImageManager> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
   Future<void> _add() async {
-    if (_busy) return;
-
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 2000,
-      imageQuality: 85,
-    );
-    if (picked == null || !mounted) return;
-
-    final bytes = await picked.readAsBytes();
-    if (!mounted) return;
-    if (bytes.length > ImageManager.maxBytes) {
-      final l10n = AppLocalizations.of(context);
-      _snack(
-        l10n?.adminImageTooLarge ??
-            'This image is larger than 5 MB. Choose a smaller one.',
-      );
-      return;
-    }
-
-    final alt = await showDialog<String>(
-      context: context,
-      builder: (_) => const _AltTextDialog(),
-    );
-    if (alt == null || !mounted) return;
+    if (_busy || !widget.enabled) return;
 
     setState(() => _busy = true);
+    widget.onBusyChanged?.call(true);
     try {
+      final picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2000,
+        imageQuality: 85,
+      );
+      if (picked == null || !mounted) return;
+
+      final size = await picked.length();
+      if (!mounted) return;
+      if (size > ImageManager.maxBytes) {
+        _snack(
+          AppLocalizations.of(context)?.adminImageTooLarge ??
+              'This image is larger than 5 MB. Choose a smaller one.',
+        );
+        return;
+      }
+
+      final alt = await showDialog<String>(
+        context: context,
+        builder: (_) => const _AltTextDialog(),
+      );
+      if (alt == null || !mounted) return;
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       final media = await ApiService.instance.adminUploadImage(
         bytes: bytes,
         filename: picked.name,
         altText: alt.trim(),
       );
       if (!mounted) return;
-      widget.onChanged([...widget.images, media]);
+      widget.onChanged(
+        widget.singleImage ? [media] : [...widget.images, media],
+      );
     } on ApiException catch (e) {
-      if (mounted) _snack(e.fieldErrors['file'] ?? e.message);
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      _snack(
+        widget.singleImage
+            ? (switch (e.statusCode) {
+                    413 => l10n?.adminImageTooLarge,
+                    415 => l10n?.adminCategoryImageTypes,
+                    _ => l10n?.adminCategoryImageFailed,
+                  }) ??
+                  'The image could not be uploaded.'
+            : e.fieldErrors['file'] ?? e.message,
+      );
+    } on Exception {
+      if (mounted) {
+        _snack(
+          AppLocalizations.of(context)?.adminCategoryImageFailed ??
+              'The image could not be uploaded.',
+        );
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        widget.onBusyChanged?.call(false);
+      }
     }
   }
 
@@ -118,7 +149,7 @@ class _ImageManagerState extends State<ImageManager> {
                 ),
               ),
             ),
-            if (i == 0)
+            if (i == 0 && !widget.singleImage)
               Positioned(
                 left: 6,
                 bottom: 6,
@@ -152,6 +183,7 @@ class _ImageManagerState extends State<ImageManager> {
                   shape: BoxShape.circle,
                 ),
                 child: PopupMenuButton<String>(
+                  enabled: widget.enabled && !_busy,
                   padding: EdgeInsets.zero,
                   iconSize: 18,
                   tooltip: l10n?.adminDetails ?? 'Image options',
@@ -169,7 +201,11 @@ class _ImageManagerState extends State<ImageManager> {
                       ),
                     PopupMenuItem(
                       value: 'remove',
-                      child: Text(l10n?.removeItem ?? 'Remove from product'),
+                      child: Text(
+                        widget.singleImage
+                            ? (l10n?.adminCategoryRemoveImage ?? 'Remove image')
+                            : (l10n?.removeItem ?? 'Remove from product'),
+                      ),
                     ),
                   ],
                 ),
@@ -191,7 +227,7 @@ class _ImageManagerState extends State<ImageManager> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _busy ? null : _add,
+          onTap: _busy || !widget.enabled ? null : _add,
           borderRadius: BorderRadius.circular(10),
           child: Container(
             decoration: BoxDecoration(
@@ -216,7 +252,13 @@ class _ImageManagerState extends State<ImageManager> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        l10n?.adminImages ?? 'Add image',
+                        widget.singleImage
+                            ? (widget.images.isEmpty
+                                  ? (l10n?.adminCategoryChooseImage ??
+                                        'Choose image')
+                                  : (l10n?.adminCategoryReplaceImage ??
+                                        'Replace image'))
+                            : l10n?.adminImages ?? 'Add image',
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w600,
                           color: theme.colorScheme.onSurface.withValues(
@@ -240,7 +282,9 @@ class _ImageManagerState extends State<ImageManager> {
         scrollDirection: Axis.horizontal,
         children: [
           for (var i = 0; i < widget.images.length; i++) _tile(i),
-          if (widget.images.length < ImageManager.maxImages) _addTile(),
+          if (widget.singleImage ||
+              widget.images.length < ImageManager.maxImages)
+            _addTile(),
         ],
       ),
     );

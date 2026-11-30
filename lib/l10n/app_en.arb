@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "paypalInstructions": "Approve in PayPal, then return here and confirm payment. If you cancel in PayPal, you can leave and resume from My Orders.",
+  "paypalOpen": "Open PayPal",
+  "paypalConfirm": "Confirm PayPal payment",
+  "paypalApprovalUnavailable": "PayPal did not provide a valid approval link. Try again to resume this payment.",
+  "paypalOpenFailed": "Could not open PayPal. Please try again.",
+  "paypalNotConfirmed": "Payment is not confirmed yet. If you approved in PayPal, try confirming again.",
   "appTitle": "Ayubo Organics",
   "tagline": "Nature's Goodness. A Healthier Way of Living.",
   "organicCertified": "100% Certified Organic",
@@ -57,8 +63,11 @@
   "removeItem": "Remove",
   "checkout": "Checkout",
   "shippingAddress": "Shipping Address",
-  "billingAddress": "Billing Address",
-  "savedAddresses": "Delivery Addresses",
+  "savedAddresses": "Shipping addresses",
+  "addShippingAddress": "Add shipping address",
+  "editShippingAddress": "Edit shipping address",
+  "selectShippingAddress": "Select a shipping address.",
+  "defaultShippingAddress": "Use as default shipping address",
   "addAddress": "Add New Address",
   "recipient": "Full Name / Recipient",
   "street": "Street & House Number",
@@ -72,6 +81,12 @@
   "creditCard": "Credit / Debit Card",
   "bankTransfer": "Direct Bank Transfer",
   "payPal": "PayPal",
+  "checkoutPaymentProvider": "Additional Payment Method",
+  "checkoutCreditPayment": "Membership and Voucher Payment",
+  "checkoutPaymentCovered": "Membership credit or vouchers fully cover your order.",
+  "checkoutPayWithVouchers": "Pay with Vouchers",
+  "checkoutVoucherMembershipConflict": "Turn off membership credit to use a voucher.",
+  "checkoutPayPalUnavailable": "PayPal is unavailable on this shop. You can return to your order in My Orders.",
   "walletCredit": "Shopping Credit / Wallet",
   "payNow": "Pay Now",
   "placeOrder": "Place Order",
@@ -128,12 +143,9 @@
   "placeOrderGermanLaw": "Place order",
   "termsAndConditions": "I accept the terms and conditions and the cancellation policy.",
   "vatNotice": "All prices include VAT. The VAT breakdown is shown on your order.",
-  "payNormally": "Pay normally",
-  "payWithMembership": "Pay with my membership",
-  "sameAsDeliveryAddress": "Same as the delivery address",
-  "defaultBillingAddress": "My default billing address",
+  "payNormally": "Pay Normally",
+  "payWithMembership": "Pay with Membership",
   "addDeliveryAddress": "Add delivery address",
-  "addBillingAddress": "Add billing address",
   "voucherCode": "Voucher code",
   "add": "Add",
   "remove": "Remove",
@@ -305,6 +317,13 @@
   "adminDiscountValue": "Discount value",
   "adminDiscountPreview": "Discounted price preview",
   "adminImages": "Images",
+  "adminCategoryImage": "Category image",
+  "adminCategoryChooseImage": "Choose image",
+  "adminCategoryReplaceImage": "Replace image",
+  "adminCategoryRemoveImage": "Remove image",
+  "adminCategoryImageTypes": "Only JPEG, PNG and WebP images are allowed.",
+  "adminCategoryImageFailed": "The image could not be uploaded.",
+  "adminCategoryImageUnavailable": "Choose an available image.",
   "adminStock": "Stock",
   "adminStockOnHand": "On hand",
   "adminStockReserved": "Reserved",
@@ -453,5 +472,65 @@
   "adminAltTextHelper": "Read aloud by screen readers and shown if the image cannot load.",
   "adminUpload": "Upload",
   "adminImageTooLarge": "This image is larger than 5 MB. Choose a smaller one.",
-  "adminMakeMain": "Make main"
+  "adminMakeMain": "Make main",
+  "navGiftVouchers": "Gift Vouchers",
+  "giftVouchersSubtitle": "Share the gift of natural wellness.",
+  "giftVoucherHeroTitle": "A Thoughtful Gift for Every Occasion",
+  "giftVoucherHeroBody": "Let your loved ones choose their favourite Ayubo Organics products at their own pace.",
+  "exploreGiftVouchers": "Explore Gift Vouchers",
+  "myVouchersWalletTitle": "My Vouchers & Wallet",
+  "myVouchersWalletDesc": "View your available vouchers, check their balances and manage your gift credits.",
+  "viewMyVouchers": "View My Vouchers",
+  "myVouchersAuthTitle": "My Vouchers & Wallet",
+  "myVouchersAuthMessage": "Sign in or create an account to view your vouchers and balances.",
+  "chooseGiftVoucherTitle": "Choose Your Gift Voucher",
+  "chooseGiftVoucherDesc": "Select a voucher amount suitable for your recipient.",
+  "selectVoucher": "Select Voucher",
+  "howItWorksTitle": "How It Works",
+  "howItWorksStep1Title": "Choose a Voucher",
+  "howItWorksStep1Desc": "Select the gift voucher amount you want.",
+  "howItWorksStep2Title": "Add to Cart",
+  "howItWorksStep2Desc": "Add your selected voucher to your shopping cart.",
+  "howItWorksStep3Title": "Complete Your Purchase",
+  "howItWorksStep3Desc": "Proceed through the existing checkout process.",
+  "whyAyuboVoucherTitle": "Why Choose an Ayubo Gift Voucher?",
+  "whyAyuboBenefit1": "A thoughtful gift for wellness lovers",
+  "whyAyuboBenefit2": "Flexible voucher amounts",
+  "whyAyuboBenefit3": "A convenient way to share natural products",
+  "whyAyuboBenefit4": "A simple purchasing experience",
+  "giftVoucherClosingTitle": "Make someone's day a little more natural.",
+  "giftVoucherHighlights": "Instant email delivery · 0% VAT · Never expires",
+  "giftVoucherInfoBody": "Sent digitally to your inbox after payment. No shipping fees, 0% VAT, and valid on all organic store products.",
+  "noVoucherAmounts": "No voucher denominations available.",
+  "voucherLoadError": "Unable to load gift vouchers.",
+  "voucherCardTag": "GIFT CARD",
+  "purchaseGiftVoucherTitle": "Purchase Gift Voucher",
+  "purchaseGiftVoucherMessage": "Sign in or create an account to purchase the {name}.",
+  "@purchaseGiftVoucherMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voucherUnavailable": "Voucher denomination is currently unavailable.",
+  "voucherAddedToCartMessage": "Added {quantity} × {price} voucher.",
+  "@voucherAddedToCartMessage": {
+    "placeholders": {
+      "quantity": {
+        "type": "int"
+      },
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "maxVouchersNote": "Max {max} per order",
+  "@maxVouchersNote": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  }
 }

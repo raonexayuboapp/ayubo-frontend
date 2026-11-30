@@ -257,7 +257,10 @@ class ApiService {
     final res = await _send('GET', '/api/addresses', auth: true);
     final list =
         (res['data'] as Map<String, dynamic>)['addresses'] as List<dynamic>;
-    return list.cast<Map<String, dynamic>>();
+    return list
+        .cast<Map<String, dynamic>>()
+        .where((address) => address['address_type'] == 'shipping')
+        .toList();
   }
 
   Future<void> createAddress(Map<String, dynamic> body) async {
@@ -819,7 +822,15 @@ class ApiService {
 
   /// Places the order. Answers {order, replayed}. The same checkout_key never creates a second order.
   Future<Map<String, dynamic>> placeOrder(Map<String, dynamic> body) async {
-    final res = await _send('POST', '/api/checkout', auth: true, body: body);
+    final requestBody = <String, dynamic>{...body, 'lang': currentAppLocale};
+
+    final res = await _send(
+      'POST',
+      '/api/checkout',
+      auth: true,
+      body: requestBody,
+    );
+
     return res['data'] as Map<String, dynamic>;
   }
 
@@ -870,6 +881,11 @@ class ApiService {
   Future<Map<String, dynamic>> payOrder(int orderId) async {
     final res = await _send('POST', '/api/orders/$orderId/pay', auth: true);
     return res['data'] as Map<String, dynamic>;
+  }
+
+  /// Captures the backend payment ID after PayPal approval.
+  Future<void> capturePayPal(int paymentId) async {
+    await _send('POST', '/api/payments/$paymentId/paypal/capture', auth: true);
   }
 
   /// The development payment page's two buttons (the paths come from the payment's action). Answers the updated order.

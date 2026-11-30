@@ -1,9 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../utils/category_tree.dart';
 import '../utils/localized_content.dart';
+import '../widgets/image_manager.dart';
 import '../widgets/loading_button.dart';
 
 typedef CategoryData = Map<String, dynamic>;
@@ -11,7 +14,9 @@ typedef CategoryData = Map<String, dynamic>;
 class AdminCategoryFormScreen extends StatefulWidget {
   final int? categoryId; // null = create, otherwise edit
 
-  const AdminCategoryFormScreen({super.key, this.categoryId});
+  final ApiService? api;
+
+  const AdminCategoryFormScreen({super.key, this.categoryId, this.api});
 
   @override
   State<AdminCategoryFormScreen> createState() =>
@@ -35,6 +40,10 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
 
   int? _parentId;
   bool _active = true;
+  List<ProductImageData> _images = [];
+  bool _imageBusy = false;
+  int? _originalImageId;
+  String? _originalFields;
 
   List<CategoryData> _all = [];
   Set<int> _blocked = {};
@@ -46,6 +55,8 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
   String? _error;
 
   Map<String, String> _serverErrors = {};
+
+  ApiService get _api => widget.api ?? ApiService.instance;
 
   bool get _editing => widget.categoryId != null;
 
@@ -66,11 +77,9 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
 
   Future<void> _init() async {
     try {
-      final api = ApiService.instance;
-
       final results = await Future.wait<Object>([
-        api.adminCategories(),
-        if (_editing) api.adminGetCategory(widget.categoryId!),
+        _api.adminCategories(),
+        if (_editing) _api.adminGetCategory(widget.categoryId!),
       ]);
 
       if (!mounted) return;
@@ -106,6 +115,13 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
 
         _parentId = c['parent_id'] as int?;
         _active = c['active'] == true;
+        _originalFields = jsonEncode(_categoryFields());
+        _originalImageId = c['image_media_id'] as int?;
+        if (_originalImageId != null) {
+          _images = [
+            {'id': _originalImageId, 'url': c['image_url']},
+          ];
+        }
 
         _blocked = categoryAndDescendants(all, widget.categoryId!);
       }
@@ -165,30 +181,27 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
   // ---------- server error handling ----------
 
   bool _isFieldKey(String k) {
-    return const {'slug', 'parent_id', 'sort_order', 'active'}.contains(k) ||
+    return const {
+          'slug',
+          'parent_id',
+          'sort_order',
+          'active',
+          'image_media_id',
+        }.contains(k) ||
         k.startsWith('translations.en.') ||
         k.startsWith('translations.de.');
   }
 
   // ---------- save ----------
 
-  Future<void> _save() async {
-    setState(() {
-      _error = null;
-      _serverErrors = {};
-    });
-
-    if (!_form.currentState!.validate()) return;
-
-    setState(() => _saving = true);
-
+  Map<String, dynamic> _categoryFields() {
     final descriptionEn = _descEn.text.trim();
     final descriptionDe = _descDe.text.trim();
 
-    final body = <String, dynamic>{
+    return <String, dynamic>{
       'slug': _slug.text.trim(),
       'parent_id': _parentId,
-      'sort_order': int.parse(_sort.text.trim()),
+      'sort_order': int.tryParse(_sort.text.trim()),
       'active': _active,
       'translations': {
         'en': {
@@ -201,12 +214,33 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
         },
       },
     };
+  }
+
+  Future<void> _save() async {
+    if (_saving || _imageBusy) return;
+    setState(() {
+      _error = null;
+      _serverErrors = {};
+    });
+
+    final fields = _categoryFields();
+    final imageId = _images.isEmpty ? null : _images.single['id'] as int;
+    final imageChanged = imageId != _originalImageId;
+    final imageOnly =
+        _editing && imageChanged && jsonEncode(fields) == _originalFields;
+    if (!imageOnly && !_form.currentState!.validate()) return;
+
+    final body = <String, dynamic>{
+      if (!imageOnly) ...fields,
+      if (imageChanged) 'image_media_id': imageId,
+    };
+    setState(() => _saving = true);
 
     try {
       if (_editing) {
-        await ApiService.instance.adminUpdateCategory(widget.categoryId!, body);
+        await _api.adminUpdateCategory(widget.categoryId!, body);
       } else {
-        await ApiService.instance.adminCreateCategory(body);
+        await _api.adminCreateCategory(body);
       }
 
       if (!mounted) return;
@@ -481,6 +515,28 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
               helper: 'e.g. organic-skincare',
             ),
 
+            _sectionTitle(
+              l10n?.adminCategoryImage ?? 'Category image',
+              icon: Icons.image_outlined,
+            ),
+            ImageManager(
+              images: _images,
+              singleImage: true,
+              enabled: !_saving,
+              onChanged: (images) => setState(() {
+                _images = images;
+                _serverErrors.remove('image_media_id');
+              }),
+              onBusyChanged: (busy) => setState(() => _imageBusy = busy),
+            ),
+            if (_serverErrors.containsKey('image_media_id'))
+              Text(
+                l10n?.adminCategoryImageUnavailable ??
+                    'Choose an available image.',
+                style: TextStyle(color: theme.colorScheme.error),
+              ),
+            const SizedBox(height: 16),
+
             // English translation
             _translationSection(
               title: 'English',
@@ -574,7 +630,7 @@ class _AdminCategoryFormScreenState extends State<AdminCategoryFormScreen> {
               label: _editing
                   ? (l10n?.saveChanges ?? 'Save changes')
                   : (l10n?.adminSaveCategory ?? 'Create category'),
-              loading: _saving,
+              loading: _saving || _imageBusy,
               onPressed: _save,
             ),
           ],

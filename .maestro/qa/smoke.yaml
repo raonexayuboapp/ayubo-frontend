@@ -1,0 +1,8 @@
+﻿appId: com.example.ayubo_customer_app
+name: Ayubo startup smoke (English emulator locale)
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Home'
+    timeout: 30000

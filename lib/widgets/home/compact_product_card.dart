@@ -104,7 +104,7 @@ class _CompactProductCardState extends State<CompactProductCard> {
                 TextButton(
                   onPressed: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    AppBottomBar.open(context, 3, widget.user ?? const {});
+                    AppBottomBar.open(context, 4, widget.user ?? const {});
                   },
                   child: Text(
                     isDe ? 'Warenkorb' : 'View Cart',

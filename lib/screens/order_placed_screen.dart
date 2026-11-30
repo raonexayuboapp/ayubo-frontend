@@ -2,17 +2,21 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/payment_provider.dart';
 import '../utils/money.dart';
 import '../utils/receipt_download.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import 'order_detail_screen.dart';
+import 'payment_screen.dart';
 
 typedef OrderData = Map<String, dynamic>;
 
 class OrderPlacedScreen extends StatefulWidget {
   final Map<String, dynamic> order;
   final Map<String, dynamic> user;
+  PaymentProvider get paymentProvider => PaymentProvider.fromOrder(order);
+  final ApiService? api;
 
   /// Customer-facing messages returned by the checkout backend.
   final List<String> notifications;
@@ -21,6 +25,7 @@ class OrderPlacedScreen extends StatefulWidget {
     super.key,
     required this.order,
     required this.user,
+    this.api,
     this.notifications = const [],
   });
 
@@ -91,136 +96,49 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen> {
     return messages;
   }
 
+  Future<void> _openPayment() async {
+    final updated = await Navigator.push<OrderData>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            PaymentScreen(order: _order, user: widget.user, api: widget.api),
+      ),
+    );
+    if (mounted && updated != null) setState(() => _order = updated);
+  }
+
   Future<void> _pay() async {
     if (_isPaying || _paid) return;
-
     setState(() => _isPaying = true);
-
     try {
-      final orderId = (_order['id'] as num).toInt();
-
-      // Step 1: Initiate or resume payment through the backend.
-      final paymentResult = await ApiService.instance.payOrder(orderId);
-
-      final action = paymentResult['action'] as Map<String, dynamic>?;
-
-      final payment = paymentResult['payment'] as Map<String, dynamic>?;
-
-      // Step 2: Check whether the backend has already completed payment.
-      final isPaid =
-          action?['type'] == 'paid' || payment?['status'] == 'succeeded';
-
-      if (isPaid) {
-        Map<String, dynamic>? updatedOrder =
-            paymentResult['order'] as Map<String, dynamic>?;
-
-        updatedOrder ??= await ApiService.instance.getOrder(orderId);
-
+      if (PaymentProvider.fromOrder(_order) == PaymentProvider.standard) {
+        await _openOrder();
         if (!mounted) return;
-
-        setState(() {
-          _order = updatedOrder!;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Payment successful!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        return;
-      }
-
-      // Step 3: Handle the development payment sandbox.
-      if (action?['type'] == 'dev_confirm') {
-        final confirmPath = action?['confirm_path'] as String?;
-
-        if (confirmPath == null || confirmPath.isEmpty) {
-          throw Exception('Development payment confirmation path is missing.');
-        }
-
-        // Confirm the simulated payment through the backend.
-        final updatedOrder = await ApiService.instance.devPayment(confirmPath);
-
-        // Step 4: Verify that the backend marked the order as paid.
-        if (updatedOrder['payment_status'] != 'paid') {
-          throw Exception('Payment was not confirmed by the server.');
-        }
-
-        if (!mounted) return;
-
-        setState(() {
-          _order = updatedOrder;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Payment successful!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-
-        return;
-      }
-
-      throw Exception(
-        'Online payment is not available yet. '
-        'The backend returned an unsupported payment action.',
-      );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-
-      // Recover if the order has already been paid.
-      if (e.statusCode == 409 &&
-          e.message.toLowerCase().contains('already paid')) {
         try {
-          final updatedOrder = await ApiService.instance.getOrder(
+          final updated = await (widget.api ?? ApiService.instance).getOrder(
             (_order['id'] as num).toInt(),
           );
-
-          if (!mounted) return;
-
-          setState(() {
-            _order = updatedOrder;
-          });
-
-          return;
-        } catch (_) {
-          // Show the original API error below.
+          if (mounted) setState(() => _order = updated);
+        } on ApiException {
+          // Order Details remains available if the refresh fails.
         }
+      } else {
+        await _openPayment();
       }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Payment failed: ${e.message}'),
-          backgroundColor: Colors.red,
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Payment failed: $e'),
-          backgroundColor: Colors.red,
-        ),
-      );
     } finally {
-      if (mounted) {
-        setState(() => _isPaying = false);
-      }
+      if (mounted) setState(() => _isPaying = false);
     }
   }
 
-  void _openOrder() {
-    Navigator.push(
+  Future<void> _openOrder() async {
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(
         builder: (_) => OrderDetailScreen(
           orderId: (_order['id'] as num).toInt(),
           number: _order['number'] as String,
           user: widget.user,
+          api: widget.api,
         ),
       ),
     );

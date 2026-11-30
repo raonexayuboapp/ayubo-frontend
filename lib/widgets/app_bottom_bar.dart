@@ -3,13 +3,15 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/cart_screen.dart';
 import '../screens/family_screen.dart';
+import '../screens/gift_vouchers_screen.dart';
 import '../screens/products_screen.dart';
 import '../services/cart_state.dart';
 import '../theme/app_theme.dart';
 
-/// Unified customer navigation bar: Home (0), Shop (1), Family (2), Cart (3).
+/// Unified customer navigation bar:
+/// Home (0), Shop (1), Family (2), Gift Vouchers (3), Cart (4).
 ///
-/// Cart is preserved at its designated index 3 with live count badge synchronization.
+/// Cart is at index 4 with live count badge synchronization.
 class AppBottomBar extends StatelessWidget {
   final int currentIndex;
   final Map<String, dynamic> user;
@@ -30,7 +32,8 @@ class AppBottomBar extends StatelessWidget {
     final Widget? screen = switch (index) {
       1 => ProductsScreen(user: user),
       2 => FamilyScreen(user: user),
-      3 => CartScreen(user: user),
+      3 => GiftVouchersScreen(user: user),
+      4 => CartScreen(user: user),
       _ => null, // 0 = Home, which is the first route
     };
 
@@ -66,6 +69,7 @@ class AppBottomBar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    final hasSelection = currentIndex >= 0 && currentIndex <= 4;
 
     return ValueListenableBuilder<int>(
       valueListenable: CartState.instance.count,
@@ -92,23 +96,25 @@ class AppBottomBar extends StatelessWidget {
             data: NavigationBarThemeData(
               height: 64,
               backgroundColor: isDark ? AppTheme.surfaceDark : Colors.white,
-              indicatorColor: AppTheme.brandGold.withValues(alpha: 0.22),
+              indicatorColor: hasSelection
+                  ? AppTheme.brandGold.withValues(alpha: 0.22)
+                  : Colors.transparent,
               labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
+                if (hasSelection && states.contains(WidgetState.selected)) {
                   return const TextStyle(
                     color: AppTheme.brandGoldDark,
                     fontWeight: FontWeight.bold,
-                    fontSize: 11.5,
+                    fontSize: 11,
                   );
                 }
                 return TextStyle(
                   color: scheme.onSurface.withValues(alpha: 0.6),
                   fontWeight: FontWeight.w500,
-                  fontSize: 11,
+                  fontSize: 10.5,
                 );
               }),
               iconTheme: WidgetStateProperty.resolveWith((states) {
-                if (states.contains(WidgetState.selected)) {
+                if (hasSelection && states.contains(WidgetState.selected)) {
                   return const IconThemeData(
                     color: AppTheme.primaryGreen,
                     size: 23,
@@ -121,15 +127,17 @@ class AppBottomBar extends StatelessWidget {
               }),
             ),
             child: NavigationBar(
-              selectedIndex: currentIndex.clamp(0, 3),
+              selectedIndex: hasSelection ? currentIndex : 0,
               elevation: 0,
               onDestinationSelected: (i) {
-                if (i != currentIndex) open(context, i, user);
+                if (!hasSelection || i != currentIndex) open(context, i, user);
               },
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.home_outlined),
-                  selectedIcon: const Icon(Icons.home_rounded),
+                  selectedIcon: hasSelection
+                      ? const Icon(Icons.home_rounded)
+                      : const Icon(Icons.home_outlined),
                   label: l10n?.navHome ?? 'Home',
                 ),
                 NavigationDestination(
@@ -143,8 +151,13 @@ class AppBottomBar extends StatelessWidget {
                   label: l10n?.navFamily ?? 'Family',
                 ),
                 NavigationDestination(
+                  icon: const Icon(Icons.card_giftcard_outlined),
+                  selectedIcon: const Icon(Icons.card_giftcard_rounded),
+                  label: l10n?.navGiftVouchers ?? 'Gift Vouchers',
+                ),
+                NavigationDestination(
                   icon: _cartIcon(count, selected: false),
-                  selectedIcon: _cartIcon(count, selected: true),
+                  selectedIcon: _cartIcon(count, selected: currentIndex == 4),
                   label: l10n?.navCart ?? 'Cart',
                 ),
               ],

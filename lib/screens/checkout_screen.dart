@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/payment_provider.dart';
 import '../utils/address_text.dart';
 import '../utils/countries.dart';
 import '../utils/money.dart';
@@ -12,10 +14,11 @@ import '../widgets/product_image.dart';
 import 'address_form_screen.dart';
 import 'order_placed_screen.dart';
 
-/// German law (§ 312j Abs. 3 BGB) requires this button to say that the order obliges the customer to pay ("Zahlungspflichtig bestellen").
+/// German law (§ 312j Abs. 3 BGB) requires this button to say that the order obliges the customer to pay.
 String _placeOrderText(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   final isDe = (l10n?.localeName ?? currentAppLocale).startsWith('de');
+
   return isDe
       ? 'Zahlungspflichtig bestellen'
       : (l10n?.placeOrder ?? 'Place order');
@@ -24,15 +27,14 @@ String _placeOrderText(BuildContext context) {
 class CheckoutScreen extends StatefulWidget {
   final Map<String, dynamic> user;
 
-  const CheckoutScreen({super.key, required this.user});
+  final ApiService? api;
+  const CheckoutScreen({super.key, required this.user, this.api});
 
   @override
   State<CheckoutScreen> createState() => _CheckoutScreenState();
 }
 
 class _CheckoutScreenState extends State<CheckoutScreen> {
-  // ONE key for this whole checkout attempt. A repeated request (dropped connection, double tap) returns the order
-  // the server already made instead of creating a second one.
   final String _checkoutKey = newRequestKey(32);
 
   Map<String, dynamic>? _cart;
@@ -42,18 +44,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   int? _shippingAddressId;
   int? _methodId;
-  int? _billingAddressId;
+
+  PaymentProvider _paymentProvider = PaymentProvider.standard;
+  ApiService get _api => widget.api ?? ApiService.instance;
 
   bool _useMembership = false;
   bool _accepted = false;
 
-  // Voucher codes the customer typed that the server confirmed.
-  // They live only in memory: never stored, never logged.
   final _voucherInput = TextEditingController();
   final List<Map<String, dynamic>> _vouchers = [];
 
-  // The customer's own vouchers that can pay (received, claimed or added).
-  // Ticked with a tap.
   List<Map<String, dynamic>> _owned = [];
   final Set<int> _pickedOwned = {};
 
@@ -69,7 +69,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Map<String, String> _serverErrors = {};
 
+  int _loadRequest = 0;
   int _refreshRequest = 0;
+  int? _confirmedPreviewRequest;
+  bool _quoteNeedsRefresh = false;
 
   // ---------- derived values ----------
 
@@ -92,7 +95,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   Map<String, dynamic>? get _membership =>
       _preview?['membership'] as Map<String, dynamic>?;
 
-  /// The price of the way the customer chose to pay.
   Map<String, dynamic>? get _chosen {
     final p = _preview;
     if (p == null) return null;
@@ -102,11 +104,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (_hasVouchers) {
-      final v =
-          (_preview?['voucher'] as Map<String, dynamic>?)?['pricing']
-              as Map<String, dynamic>?;
-
-      if (v != null) return v;
+      return (_preview?['voucher'] as Map<String, dynamic>?)?['pricing']
+          as Map<String, dynamic>?;
     }
 
     return p['standalone'] as Map<String, dynamic>?;
@@ -123,34 +122,26 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   int get _credit => _cents('credit_cents');
 
-  /// Vouchers pay for products only: a gift voucher or a membership in the cart switches the section off.
   bool get _vouchersAllowed =>
       _items.every((i) => i['type'] == 'physical' || i['type'] == 'service');
 
-  int get _voucherBalance =>
-      _vouchers.fold<int>(
-        0,
-        (sum, v) => sum + (v['balance_cents'] as num).toInt(),
-      ) +
-      _owned
-          .where((v) => _pickedOwned.contains(v['id']))
-          .fold<int>(0, (sum, v) => sum + (v['balance_cents'] as num).toInt());
-
   bool get _hasVouchers => _vouchers.isNotEmpty || _pickedOwned.isNotEmpty;
+  int get _voucherApplied => _hasVouchers ? _cents('voucher_cents') : 0;
+  int get _toPay => _cents('pay_cents');
 
-  /// What the vouchers will pay: the lesser of the order total and their balances.
-  /// The server works it out exactly.
-  int get _voucherApplied =>
-      !_hasVouchers ? 0 : (_voucherBalance < _total ? _voucherBalance : _total);
+  bool get _previewIsCurrent => _confirmedPreviewRequest == _refreshRequest;
+  bool _methodAvailable(PaymentProvider method) =>
+      (_preview?['payment_methods'] as List<dynamic>?)?.contains(method.name) ==
+      true;
 
-  int get _toPay =>
-      _hasVouchers ? _total - _voucherApplied : _cents('pay_cents');
+  bool get _noBalance => _previewIsCurrent && _chosen?['pay_cents'] == 0;
+
+  bool get _fullyCovered => _noBalance && _total > 0;
 
   int get _goods => (_preview?['goods_cents'] as num?)?.toInt() ?? 0;
 
   int get _shipping => (_preview?['shipping_cents'] as num?)?.toInt() ?? 0;
 
-  // Cart product discount totals come from the backend.
   int get _productDiscount => _valueCents(_cart?['product_discount_cents']);
 
   int get _originalGoods => _goods + _productDiscount;
@@ -166,10 +157,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   bool get _hasProductDiscountedItems => _items.any(_itemHasProductDiscount);
 
-  List<Map<String, dynamic>> _ofType(String type) =>
-      _addresses.where((a) => a['address_type'] == type).toList();
-
-  /// The first thing that stops the customer from ordering, or null when everything is in place.
   String? get _blocker {
     final cart = _cart;
 
@@ -183,7 +170,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_requiresShipping) {
       if (_shippingAddressId == null) {
-        return 'Choose a delivery address.';
+        return AppLocalizations.of(context)?.selectShippingAddress ??
+            'Select a shipping address.';
       }
 
       if (_quoteStatus == 'country_not_served') {
@@ -203,6 +191,24 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       return 'Your membership cannot be used for this order.';
     }
 
+    if (_hasVouchers && _chosen == null) {
+      final voucher = _preview?['voucher'] as Map<String, dynamic>?;
+      return voucher?['reason'] as String? ??
+          'Your vouchers cannot be used for this order.';
+    }
+
+    if (_previewIsCurrent && _chosen != null && _total == 0) {
+      return Localizations.localeOf(context).languageCode == 'de'
+          ? 'Der Bestellwert muss größer als null sein.'
+          : 'The order total must be greater than zero.';
+    }
+
+    if (_previewIsCurrent &&
+        !_fullyCovered &&
+        !_methodAvailable(_paymentProvider)) {
+      return 'Choose an available payment method.';
+    }
+
     if (!_accepted) {
       return 'Accept the terms to place your order.';
     }
@@ -210,7 +216,33 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return null;
   }
 
-  bool get _canPlace => _blocker == null && !_placing && !_refreshing;
+  bool get _canPlace =>
+      _blocker == null &&
+      !_loading &&
+      !_placing &&
+      !_checkingVoucher &&
+      !_refreshing &&
+      _previewIsCurrent;
+
+  // ---------- theme helpers ----------
+
+  Color get _primary => Theme.of(context).colorScheme.primary;
+
+  Color get _muted => Theme.of(context).colorScheme.onSurfaceVariant;
+
+  Color get _border => Theme.of(context).colorScheme.outlineVariant;
+
+  Color get _softSurface => Theme.of(context).colorScheme.surfaceContainerLow;
+
+  ShapeBorder _cardShape({bool selected = false}) {
+    return RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(14),
+      side: BorderSide(
+        color: selected ? _primary : _border,
+        width: selected ? 1.5 : 0.8,
+      ),
+    );
+  }
 
   // ---------- loading ----------
 
@@ -231,20 +263,22 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _load() async {
+    final request = ++_loadRequest;
+    ++_refreshRequest;
     setState(() {
-      _loading = _cart == null;
+      _loading = true;
       _loadError = null;
     });
 
     try {
-      final api = ApiService.instance;
+      final api = _api;
 
       final results = await Future.wait<Object>([
         api.getCart(),
         api.listAddresses(),
       ]);
 
-      if (!mounted) return;
+      if (!mounted || request != _loadRequest) return;
 
       setState(() {
         _cart = results[0] as Map<String, dynamic>;
@@ -254,14 +288,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       });
 
       await _refresh();
-
-      // Load the customer's own usable vouchers after the checkout preview.
       _loadOwned();
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _loadRequest) return;
 
       setState(() {
         _loading = false;
+        _refreshing = false;
         if (_cart == null) _loadError = e.message;
       });
 
@@ -269,9 +302,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
   }
 
-  /// Keeps the chosen addresses valid after the list changed.
   void _repairSelections() {
-    final shipping = _ofType('shipping');
+    final shipping = _addresses;
 
     if (!shipping.any((a) => a['id'] == _shippingAddressId)) {
       final defaults = shipping.where((a) => a['is_default'] == true);
@@ -280,24 +312,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? defaults.first['id'] as int
           : (shipping.isEmpty ? null : shipping.first['id'] as int);
     }
-
-    if (_billingAddressId != null &&
-        !_ofType('billing').any((a) => a['id'] == _billingAddressId)) {
-      _billingAddressId = null;
-    }
   }
 
-  /// Asks the server for the delivery options and the price.
-  /// With [quote] false only the price is refreshed.
   Future<void> _refresh({bool quote = true}) async {
     final request = ++_refreshRequest;
+    _quoteNeedsRefresh = quote || _quoteNeedsRefresh;
 
     setState(() => _refreshing = true);
 
     try {
-      final api = ApiService.instance;
+      final api = _api;
 
-      final fresh = quote
+      final fresh = _quoteNeedsRefresh
           ? await api.shippingQuote(addressId: _shippingAddressId)
           : _quote!;
 
@@ -338,6 +364,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _quote = fresh;
         _methodId = method;
         _preview = preview;
+        _confirmedPreviewRequest = request;
+        _quoteNeedsRefresh = false;
         _refreshing = false;
 
         final membership = preview['membership'] as Map<String, dynamic>?;
@@ -358,20 +386,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _loadOwned() async {
     try {
-      final list = await ApiService.instance.usableVouchers();
+      final list = await _api.usableVouchers();
 
       if (!mounted) return;
 
       setState(() {
         _owned = list;
-
         _pickedOwned.removeWhere((id) => !list.any((v) => v['id'] == id));
       });
 
-      // Refresh the preview if a selected voucher is no longer usable.
       await _refresh(quote: false);
     } on ApiException {
-      // The list is a convenience: typing a code still works.
+      // Typing a voucher code remains available if this request fails.
     }
   }
 
@@ -402,7 +428,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     }
 
-    // Update the backend preview to include or exclude the selected voucher.
     _refresh(quote: false);
   }
 
@@ -434,7 +459,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     });
 
     try {
-      final result = (await ApiService.instance.checkVouchers([code])).first;
+      final result = (await _api.checkVouchers([code])).first;
 
       if (!mounted) return;
 
@@ -486,16 +511,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _refresh(quote: false);
   }
 
-  /// After the server refused a voucher: show what each typed code is now.
   Future<void> _recheckVouchers() async {
     if (_vouchers.isEmpty) return;
 
     final codes = _vouchers.map((v) => v['code'] as String).toList();
 
     try {
-      final results = await ApiService.instance.checkVouchers(codes);
+      final results = await _api.checkVouchers(codes);
 
-      if (!mounted) return;
+      if (!mounted ||
+          !listEquals(codes, [
+            for (final v in _vouchers) v['code'] as String,
+          ])) {
+        return;
+      }
 
       setState(() {
         final kept = <Map<String, dynamic>>[];
@@ -522,7 +551,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       await _refresh(quote: false);
     } on ApiException {
-      // The next try shows the real error.
+      // The next attempt will show the current server response.
     }
   }
 
@@ -546,310 +575,84 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     _refresh(quote: false);
   }
 
-  // ---------- voucher section ----------
-
-  List<Widget> _voucherSection() {
-    final theme = Theme.of(context);
-
-    final widgets = <Widget>[_heading('Pay with a voucher')];
-
-    if (!_vouchersAllowed) {
-      return [
-        ...widgets,
-        Text(
-          'Vouchers can only pay for products. Remove gift vouchers and '
-          'memberships from your cart to use a voucher.',
-          style: theme.textTheme.bodySmall,
-        ),
-      ];
-    }
-
-    if (_useMembership) {
-      return [
-        ...widgets,
-        Text(
-          'Vouchers cannot be combined with paying by membership. '
-          'Choose "Pay normally" above to use a voucher.',
-          style: theme.textTheme.bodySmall,
-        ),
-      ];
-    }
-
-    // The customer's own vouchers: tick the ones to pay with.
-    if (_owned.isNotEmpty) {
-      widgets.add(Text('Your vouchers', style: theme.textTheme.titleSmall));
-
-      for (final v in _owned) {
-        final id = v['id'] as int;
-        final expires = v['expires_at'] as String?;
-
-        widgets.add(
-          Card(
-            key: ValueKey('own$id'),
-            child: CheckboxListTile(
-              value: _pickedOwned.contains(id),
-              onChanged: _placing
-                  ? null
-                  : (picked) => _togglePicked(id, picked ?? false),
-              secondary: const Icon(Icons.card_giftcard_outlined),
-              title: Text('Voucher •••• ${v['suffix']}'),
-              subtitle: Text(
-                'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
-                '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
-              ),
-            ),
-          ),
-        );
-      }
-    }
-
-    // A code typed by hand (a voucher that is not in the account yet).
-    for (var i = 0; i < _vouchers.length; i++) {
-      final v = _vouchers[i];
-      final expires = v['expires_at'] as String?;
-
-      widgets.add(
-        Card(
-          key: ValueKey(v['code']),
-          child: ListTile(
-            leading: const Icon(Icons.confirmation_number_outlined),
-            title: Text('Voucher •••• ${v['suffix']}'),
-            subtitle: Text(
-              'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
-              '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
-            ),
-            trailing: IconButton(
-              tooltip: 'Remove',
-              icon: const Icon(Icons.close),
-              onPressed: _placing ? null : () => _removeVoucher(i),
-            ),
-          ),
-        ),
-      );
-    }
-
-    widgets.add(
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _voucherInput,
-                enabled: !_placing && !_checkingVoucher,
-                textCapitalization: TextCapitalization.characters,
-                autocorrect: false,
-                enableSuggestions: false,
-                onSubmitted: (_) => _addVoucher(),
-                decoration: InputDecoration(
-                  labelText: _owned.isEmpty
-                      ? 'Voucher code'
-                      : 'Another voucher code',
-                  hintText: 'XXXX-XXXX-XXXX-XXXX',
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: FilledButton.tonal(
-                onPressed: _placing || _checkingVoucher ? null : _addVoucher,
-                child: _checkingVoucher
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Add'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final error = _voucherError ?? _serverErrors['voucher_codes'];
-
-    if (error != null) {
-      widgets.add(_errorText(error));
-    }
-
-    return widgets;
-  }
-
-  // ---------- addresses ----------
-
-  Future<void> _addAddress(String type) async {
-    final known = _addresses.map((a) => a['id']).toSet();
-
-    final saved = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            AddressFormScreen(initialType: type, defaultRecipient: _fullName),
-      ),
-    );
-
-    if (saved != true || !mounted) return;
-
-    try {
-      final fresh = await ApiService.instance.listAddresses();
-
-      if (!mounted) return;
-
-      setState(() {
-        _addresses = fresh;
-
-        final created = fresh.where((a) => !known.contains(a['id'])).toList();
-
-        if (created.isNotEmpty) {
-          final a = created.first;
-
-          if (a['address_type'] == 'shipping') {
-            _shippingAddressId = a['id'] as int;
-          } else {
-            _billingAddressId = a['id'] as int;
-          }
-        }
-
-        _repairSelections();
-      });
-
-      await _refresh();
-    } on ApiException catch (e) {
-      if (mounted) _snack(e.message);
-    }
-  }
-
-  // ---------- placing the order ----------
-
-  Future<void> _place() async {
-    if (!_canPlace) return;
-
-    setState(() {
-      _placing = true;
-      _formError = null;
-      _serverErrors = {};
-    });
-
-    final body = <String, dynamic>{
-      'checkout_key': _checkoutKey,
-      'expected_total_cents': _total,
-      'accept_terms': true,
-      'payment_source': _useMembership
-          ? 'membership_credit'
-          : (_hasVouchers ? 'gift_voucher' : 'transaction'),
-      'pay_with_membership': _useMembership,
-      if (_vouchers.isNotEmpty)
-        'voucher_codes': [for (final v in _vouchers) v['code']],
-      if (_pickedOwned.isNotEmpty) 'voucher_ids': _pickedOwned.toList(),
-      if (_requiresShipping) 'shipping_address_id': _shippingAddressId,
-      if (_requiresShipping) 'shipping_method_id': _methodId,
-      if (_billingAddressId != null) 'billing_address_id': _billingAddressId,
-    };
-
-    try {
-      final data = await ApiService.instance.placeOrder(body);
-
-      if (!mounted) return;
-
-      CartState.instance.refresh();
-
-      // The backend can return customer-facing checkout notifications.
-      final notifications =
-          (data['notifications'] as List<dynamic>?)
-              ?.whereType<String>()
-              .where((message) => message.trim().isNotEmpty)
-              .toList() ??
-          [];
-
-      if (notifications.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(notifications.join('\n\n')),
-            duration: const Duration(seconds: 6),
-          ),
-        );
-      }
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OrderPlacedScreen(
-            order: data['order'] as Map<String, dynamic>,
-            user: widget.user,
-            notifications:
-                ((data['notifications'] as List<dynamic>?) ?? const [])
-                    .map((value) => value.toString())
-                    .toList(),
-          ),
-        ),
-      );
-    } on ApiException catch (e) {
-      if (!mounted) return;
-
-      final errs = e.fieldErrors;
-      final changed = errs['total_cents'];
-
-      if (changed != null) {
-        setState(() => _placing = false);
-
-        await _load();
-
-        if (mounted) {
-          _snack(
-            'The total changed to '
-            '${formatCents(int.tryParse(changed) ?? _total)}. '
-            'Please review your order and place it again.',
-          );
-        }
-
-        return;
-      }
-
-      setState(() {
-        _serverErrors = errs;
-        _formError = errs['cart'] ?? (errs.isEmpty ? e.message : null);
-        _placing = false;
-      });
-
-      if (errs.containsKey('voucher_codes')) {
-        setState(() {
-          _voucherError = errs['voucher_codes'];
-        });
-
-        _recheckVouchers();
-        _loadOwned();
-      }
-
-      if (errs.containsKey('cart') || errs.containsKey('pay_with_membership')) {
-        _load();
-      }
-    }
-  }
-
-  // ---------- pieces of the screen ----------
+  // ---------- reusable UI ----------
 
   Widget _heading(String text) {
+    final theme = Theme.of(context);
+
+    IconData icon;
+    if (text.toLowerCase().contains('order') ||
+        text.toLowerCase().contains('bestellung')) {
+      icon = Icons.shopping_bag_outlined;
+    } else if (text.toLowerCase().contains('delivery') ||
+        text.toLowerCase().contains('shipping') ||
+        text.toLowerCase().contains('liefer')) {
+      icon = Icons.local_shipping_outlined;
+    } else if (text.toLowerCase().contains('payment') ||
+        text.toLowerCase().contains('pay') ||
+        text.toLowerCase().contains('zahlung')) {
+      icon = Icons.account_balance_wallet_outlined;
+    } else if (text.toLowerCase().contains('voucher') ||
+        text.toLowerCase().contains('gutschein')) {
+      icon = Icons.card_giftcard_outlined;
+    } else {
+      icon = Icons.receipt_outlined;
+    }
+
     return Padding(
-      padding: const EdgeInsets.only(top: 24, bottom: 8),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      padding: const EdgeInsets.only(top: 25, bottom: 12),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: _primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 19, color: _primary),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _errorText(String text) {
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        text,
-        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            Icons.error_outline,
+            size: 16,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  /// A card that works like a radio button: the selected one has a thick outline.
-  /// A null [onTap] disables it.
   Widget _choice({
     Key? key,
     required bool selected,
@@ -858,30 +661,63 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     Widget? subtitle,
     Widget? trailing,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return Card(
       key: key,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: selected ? scheme.primary : scheme.outlineVariant,
-          width: selected ? 2 : 1,
-        ),
-      ),
-      child: ListTile(
-        enabled: onTap != null,
+      margin: const EdgeInsets.only(bottom: 9),
+      elevation: selected ? 1 : 0,
+      color: selected
+          ? scheme.primary.withValues(alpha: 0.055)
+          : scheme.surface,
+      shape: _cardShape(selected: selected),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        leading: Icon(
-          selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-          color: selected ? scheme.primary : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked
+                    : Icons.radio_button_unchecked,
+                size: 21,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DefaultTextStyle(
+                      style: theme.textTheme.bodyMedium!.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      child: title,
+                    ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 4),
+                      DefaultTextStyle(
+                        style: theme.textTheme.bodySmall!.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        child: subtitle,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[const SizedBox(width: 10), trailing],
+            ],
+          ),
         ),
-        title: title,
-        subtitle: subtitle,
-        trailing: trailing,
       ),
     );
   }
+
+  // ---------- product list ----------
 
   List<Widget> _itemRows() {
     final theme = Theme.of(context);
@@ -904,89 +740,144 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             );
             final quantity = _valueCents(item['quantity']);
 
-            return ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: SizedBox(
-                width: 48,
-                height: 48,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: ProductImage(url: item['image_url'] as String?),
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: _softSurface,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: theme.colorScheme.outlineVariant.withValues(
+                    alpha: 0.65,
+                  ),
                 ),
               ),
-              title: Text(
-                item['name'] as String,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Column(
+              child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if ((item['pack'] as String?)?.isNotEmpty == true)
-                    Text(item['pack'] as String),
-
-                  const SizedBox(height: 3),
-
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 3,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text('$quantity × ${formatCents(unitPrice)}'),
-
-                      if (discounted && originalUnitPrice > unitPrice)
+                  Container(
+                    width: 68,
+                    height: 68,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ProductImage(url: item['image_url'] as String?),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          formatCents(originalUnitPrice),
+                          item['name'] as String,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                          ),
+                        ),
+                        if ((item['pack'] as String?)?.isNotEmpty == true) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            item['pack'] as String,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: muted,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 7),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '$quantity × ${formatCents(unitPrice)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                              ),
+                            ),
+                            if (discounted && originalUnitPrice > unitPrice)
+                              Text(
+                                formatCents(originalUnitPrice),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: muted,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (discounted) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: saleColor.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              'PRODUCT DISCOUNT',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: saleColor,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.25,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (item['issue'] == null) ...[
+                        Text(
+                          formatCents(lineTotal),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (discounted && originalLineTotal > lineTotal)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              formatCents(originalLineTotal),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: muted,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                      ] else
+                        Text(
+                          'Problem',
                           style: TextStyle(
-                            color: muted,
-                            decoration: TextDecoration.lineThrough,
+                            color: theme.colorScheme.error,
+                            fontSize: 12,
                           ),
                         ),
                     ],
                   ),
-
-                  if (discounted)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Text(
-                        'PRODUCT DISCOUNT',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: saleColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
                 ],
               ),
-              trailing: item['issue'] == null
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          formatCents(lineTotal),
-                          style: theme.textTheme.titleSmall,
-                        ),
-                        if (discounted && originalLineTotal > lineTotal)
-                          Text(
-                            formatCents(originalLineTotal),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: muted,
-                              decoration: TextDecoration.lineThrough,
-                            ),
-                          ),
-                      ],
-                    )
-                  : Text(
-                      'Problem',
-                      style: TextStyle(color: theme.colorScheme.error),
-                    ),
             );
           },
         ),
     ];
   }
+
+  // ---------- delivery ----------
 
   String? _hint(Map<String, dynamic> option) {
     final next = option['next_band'] as Map<String, dynamic>?;
@@ -1025,8 +916,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             subtitle: _hint(o) == null ? null : Text(_hint(o)!),
             trailing: Text(
               o['free'] == true ? 'Free' : formatCents(o['price_cents'] as int),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.primary,
               ),
             ),
           ),
@@ -1035,8 +927,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (status == 'needs_address') {
       return [
-        const Text(
+        Text(
           'Choose or add a delivery address to see the delivery methods.',
+          style: theme.textTheme.bodySmall,
         ),
       ];
     }
@@ -1063,14 +956,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   List<Widget> _deliverySection() {
     final l10n = AppLocalizations.of(context);
-    final shipping = _ofType('shipping');
+    final shipping = _addresses;
 
     return [
       _heading(l10n?.shippingAddress ?? 'Delivery address'),
 
       if (shipping.isEmpty)
-        Text(
-          l10n?.addDeliveryAddress ?? 'Add the address we should deliver to.',
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: _softSurface,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.location_on_outlined, color: _muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n?.addDeliveryAddress ??
+                      'Add the address we should deliver to.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
         ),
 
       for (final a in shipping)
@@ -1088,12 +998,31 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 },
           title: Text(a['recipient'] as String),
           subtitle: Text(addressOneLine(a)),
+          trailing: a['is_default'] == true
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _softSurface,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    'Default',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                )
+              : null,
         ),
 
-      TextButton.icon(
-        onPressed: _placing ? null : () => _addAddress('shipping'),
-        icon: const Icon(Icons.add),
-        label: Text(l10n?.addDeliveryAddress ?? 'Add delivery address'),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _placing ? null : _addAddress,
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l10n?.addDeliveryAddress ?? 'Add delivery address'),
+        ),
       ),
 
       if (_serverErrors['shipping_address_id'] != null)
@@ -1110,47 +1039,60 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     ];
   }
 
-  List<Widget> _billingSection() {
+  // ---------- payment ----------
+
+  List<Widget> _paymentProviders() {
     final l10n = AppLocalizations.of(context);
-    final billing = _ofType('billing');
-
+    final covered = _fullyCovered;
     return [
-      _heading(l10n?.billingAddress ?? 'Billing address'),
-
-      _choice(
-        selected: _billingAddressId == null,
-        onTap: _placing ? null : () => setState(() => _billingAddressId = null),
-        title: Text(
-          _requiresShipping
-              ? (l10n?.sameAsDeliveryAddress ?? 'Same as the delivery address')
-              : (l10n?.defaultBillingAddress ??
-                    'My default billing address (if I have one)'),
+      _heading(l10n?.checkoutPaymentProvider ?? 'Additional Payment Method'),
+      if (covered)
+        Text(l10n?.checkoutPaymentCovered ?? 'Your order is fully covered.'),
+      for (final provider in PaymentProvider.values)
+        Semantics(
+          selected: _methodAvailable(provider) && _paymentProvider == provider,
+          inMutuallyExclusiveGroup: true,
+          child: Opacity(
+            opacity: _noBalance || !_methodAvailable(provider) ? 0.45 : 1,
+            child: _choice(
+              selected:
+                  _methodAvailable(provider) && _paymentProvider == provider,
+              onTap:
+                  _placing ||
+                      !_previewIsCurrent ||
+                      _chosen == null ||
+                      _noBalance ||
+                      !_methodAvailable(provider)
+                  ? null
+                  : () => setState(() => _paymentProvider = provider),
+              title: Text(
+                provider == PaymentProvider.paypal
+                    ? (l10n?.payPal ?? 'PayPal')
+                    : (l10n?.payNormally ?? 'Pay Normally'),
+              ),
+              subtitle: !_methodAvailable(provider)
+                  ? Text(
+                      provider == PaymentProvider.paypal
+                          ? l10n?.checkoutPayPalUnavailable ??
+                                'PayPal is unavailable on this shop.'
+                          : Localizations.localeOf(context).languageCode == 'de'
+                          ? 'Diese Zahlungsmethode ist nicht verfügbar.'
+                          : 'This payment method is unavailable.',
+                    )
+                  : null,
+              trailing: Icon(
+                provider == PaymentProvider.paypal
+                    ? Icons.account_balance_wallet_outlined
+                    : Icons.credit_card_outlined,
+                color: _paymentProvider == provider ? _primary : _muted,
+                size: 23,
+              ),
+            ),
+          ),
         ),
-      ),
-
-      for (final a in billing)
-        _choice(
-          key: ValueKey('b${a['id']}'),
-          selected: _billingAddressId == a['id'],
-          onTap: _placing
-              ? null
-              : () => setState(() => _billingAddressId = a['id'] as int),
-          title: Text(a['recipient'] as String),
-          subtitle: Text(addressOneLine(a)),
-        ),
-
-      TextButton.icon(
-        onPressed: _placing ? null : () => _addAddress('billing'),
-        icon: const Icon(Icons.add),
-        label: Text(l10n?.addBillingAddress ?? 'Add billing address'),
-      ),
-
-      if (_serverErrors['billing_address_id'] != null)
-        _errorText(_serverErrors['billing_address_id']!),
     ];
   }
 
-  /// "Pay normally" or "Pay with my membership". Only members see it.
   List<Widget> _paymentSection() {
     final l10n = AppLocalizations.of(context);
     final isDe = (l10n?.localeName ?? currentAppLocale).startsWith('de');
@@ -1159,10 +1101,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final preview = _preview;
 
     if (m == null || preview == null || m['discount_percent'] == null) {
-      return const [];
+      return [
+        _choice(
+          selected: false,
+          onTap: null,
+          title: Text(l10n?.payWithMembership ?? 'Pay with Membership'),
+        ),
+      ];
     }
-
-    final standalone = preview['standalone'] as Map<String, dynamic>;
 
     final available = m['available'] == true;
     final pricing = m['pricing'] as Map<String, dynamic>?;
@@ -1196,31 +1142,28 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     return [
-      _heading(l10n?.paymentMethod ?? 'How do you want to pay?'),
-
-      _choice(
-        selected: !_useMembership,
-        onTap: _placing
-            ? null
-            : () {
-                setState(() => _useMembership = false);
-                _refresh(quote: false);
-              },
-        title: Text(l10n?.payNormally ?? 'Pay normally'),
-        subtitle: Text(
-          '${isDe ? 'Gesamtbetrag' : 'Total'} '
-          '${formatCents((standalone['total_cents'] as num).toInt())}',
-        ),
-      ),
-
       _choice(
         selected: _useMembership,
-        onTap: _placing || !available ? null : _chooseMembership,
+        onTap: _placing || (!available && !_useMembership)
+            ? null
+            : () {
+                if (_useMembership) {
+                  setState(() => _useMembership = false);
+                  _refresh(quote: false);
+                } else {
+                  _chooseMembership();
+                }
+              },
         title: Text(
           '${l10n?.payWithMembership ?? 'Pay with my membership'} '
           '· ${formatPercent(percent)}% ${isDe ? 'Rabatt' : 'off'}',
         ),
         subtitle: Text(line()),
+        trailing: Icon(
+          Icons.workspace_premium_outlined,
+          color: available ? _primary : _muted,
+          size: 23,
+        ),
       ),
 
       _productDiscountMembershipNotice(),
@@ -1241,16 +1184,21 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(12),
+      margin: const EdgeInsets.only(top: 3, bottom: 8),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, color: theme.colorScheme.primary),
+          Icon(
+            Icons.info_outline,
+            size: 19,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -1265,113 +1213,595 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  // ---------- vouchers ----------
+
+  List<Widget> _voucherSection() {
+    final theme = Theme.of(context);
+
+    final l10n = AppLocalizations.of(context);
+    final widgets = <Widget>[
+      _heading(l10n?.checkoutPayWithVouchers ?? 'Pay with Vouchers'),
+    ];
+
+    if (!_vouchersAllowed) {
+      return [
+        ...widgets,
+        Text(
+          'Vouchers can only pay for products. Remove gift vouchers and '
+          'memberships from your cart to use a voucher.',
+          style: theme.textTheme.bodySmall,
+        ),
+      ];
+    }
+
+    if (_useMembership) {
+      return [
+        ...widgets,
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: _softSurface,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            l10n?.checkoutVoucherMembershipConflict ??
+                'Turn off membership credit above to use a voucher.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      ];
+    }
+
+    if (_owned.isNotEmpty) {
+      widgets.add(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Text(
+            'Your vouchers',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+
+      for (final v in _owned) {
+        final id = v['id'] as int;
+        final expires = v['expires_at'] as String?;
+        final selected = _pickedOwned.contains(id);
+
+        widgets.add(
+          Card(
+            key: ValueKey('own$id'),
+            margin: const EdgeInsets.only(bottom: 8),
+            elevation: selected ? 1 : 0,
+            color: selected
+                ? theme.colorScheme.primary.withValues(alpha: 0.05)
+                : theme.colorScheme.surface,
+            shape: _cardShape(selected: selected),
+            clipBehavior: Clip.antiAlias,
+            child: CheckboxListTile(
+              value: selected,
+              onChanged: _placing
+                  ? null
+                  : (picked) => _togglePicked(id, picked ?? false),
+              secondary: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _primary.withValues(alpha: 0.09),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  Icons.card_giftcard_outlined,
+                  color: _primary,
+                  size: 21,
+                ),
+              ),
+              title: Text(
+                'Voucher •••• ${v['suffix']}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
+                  '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
+                ),
+              ),
+              controlAffinity: ListTileControlAffinity.trailing,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 5,
+              ),
+            ),
+          ),
+        );
+      }
+    }
+
+    for (var i = 0; i < _vouchers.length; i++) {
+      final v = _vouchers[i];
+      final expires = v['expires_at'] as String?;
+
+      widgets.add(
+        Card(
+          key: ValueKey(v['code']),
+          margin: const EdgeInsets.only(bottom: 8),
+          elevation: 0,
+          shape: _cardShape(),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: _primary.withValues(alpha: 0.09),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                Icons.card_giftcard_outlined,
+                color: _primary,
+                size: 21,
+              ),
+            ),
+            title: Text(
+              'Voucher •••• ${v['suffix']}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
+              '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
+            ),
+            trailing: IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Icons.close, size: 20),
+              onPressed: _placing ? null : () => _removeVoucher(i),
+            ),
+          ),
+        ),
+      );
+    }
+
+    widgets.add(
+      Container(
+        margin: const EdgeInsets.only(top: 5),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _softSurface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _voucherInput,
+                enabled: !_placing && !_checkingVoucher,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                enableSuggestions: false,
+                onSubmitted: (_) => _addVoucher(),
+                decoration: const InputDecoration(
+                  labelText: 'Voucher code',
+                  hintText: 'XXXX-XXXX-XXXX-XXXX',
+                  isDense: true,
+                  filled: true,
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            SizedBox(
+              height: 48,
+              child: FilledButton.tonal(
+                onPressed: _placing || _checkingVoucher ? null : _addVoucher,
+                child: _checkingVoucher
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text('Add'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final error = _voucherError ?? _serverErrors['voucher_codes'];
+
+    if (error != null) {
+      widgets.add(_errorText(error));
+    }
+
+    return widgets;
+  }
+
+  // ---------- addresses ----------
+
+  Future<void> _addAddress() async {
+    final known = _addresses.map((a) => a['id']).toSet();
+
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            AddressFormScreen(defaultRecipient: _fullName, api: _api),
+      ),
+    );
+
+    if (saved != true || !mounted) return;
+
+    try {
+      final fresh = await _api.listAddresses();
+
+      if (!mounted) return;
+
+      setState(() {
+        _addresses = fresh;
+
+        final created = fresh.where((a) => !known.contains(a['id'])).toList();
+
+        if (created.isNotEmpty) {
+          _shippingAddressId = created.first['id'] as int;
+        }
+
+        _repairSelections();
+      });
+
+      await _refresh();
+    } on ApiException catch (e) {
+      if (mounted) _snack(e.message);
+    }
+  }
+
+  // ---------- placing the order ----------
+
+  Future<void> _place() async {
+    if (!_canPlace) return;
+
+    setState(() {
+      _placing = true;
+      _formError = null;
+      _serverErrors = {};
+    });
+
+    final body = <String, dynamic>{
+      'checkout_key': _checkoutKey,
+      'expected_total_cents': _total,
+      'expected_pay_cents': _toPay,
+      if (!_fullyCovered) 'payment_method': _paymentProvider.name,
+      'accept_terms': true,
+      'payment_source': _useMembership
+          ? 'membership_credit'
+          : (_hasVouchers ? 'gift_voucher' : 'transaction'),
+      'pay_with_membership': _useMembership,
+      if (_vouchers.isNotEmpty)
+        'voucher_codes': [for (final v in _vouchers) v['code']],
+      if (_pickedOwned.isNotEmpty) 'voucher_ids': _pickedOwned.toList(),
+      if (_requiresShipping) 'shipping_address_id': _shippingAddressId,
+      if (_requiresShipping) 'shipping_method_id': _methodId,
+    };
+
+    try {
+      final data = await _api.placeOrder(body);
+
+      if (!mounted) return;
+
+      CartState.instance.refresh();
+
+      final notifications =
+          (data['notifications'] as List<dynamic>?)
+              ?.whereType<String>()
+              .where((message) => message.trim().isNotEmpty)
+              .toList() ??
+          [];
+
+      if (notifications.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(notifications.join('\n\n')),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OrderPlacedScreen(
+            order: data['order'] as Map<String, dynamic>,
+            user: widget.user,
+            api: widget.api,
+            notifications:
+                ((data['notifications'] as List<dynamic>?) ?? const [])
+                    .map((value) => value.toString())
+                    .toList(),
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      final errs = e.fieldErrors;
+      final changed = errs['total_cents'];
+
+      if (errs.containsKey('expected_pay_cents') ||
+          errs.containsKey('payment_method')) {
+        setState(() => _placing = false);
+        await _refresh();
+        if (mounted) _snack(e.message);
+        return;
+      }
+
+      if (changed != null) {
+        setState(() => _placing = false);
+
+        await _load();
+
+        if (mounted) {
+          _snack(
+            'The total changed to '
+            '${formatCents(int.tryParse(changed) ?? _total)}. '
+            'Please review your order and place it again.',
+          );
+        }
+
+        return;
+      }
+
+      setState(() {
+        _serverErrors = errs;
+        _formError = errs['cart'] ?? (errs.isEmpty ? e.message : null);
+        _placing = false;
+      });
+
+      if (errs.containsKey('voucher_codes')) {
+        setState(() {
+          _voucherError = errs['voucher_codes'];
+        });
+
+        _refresh(quote: false);
+        _recheckVouchers();
+        _loadOwned();
+      }
+
+      if (errs.containsKey('cart') ||
+          errs.containsKey('pay_with_membership') ||
+          errs.containsKey('payment_source')) {
+        _load();
+      }
+    }
+  }
+
+  // ---------- order summary ----------
+
   Widget _summary() {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final isDe = (l10n?.localeName ?? currentAppLocale).startsWith('de');
 
-    Widget row(String label, String value, {bool bold = false}) {
-      final style = bold
-          ? theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)
-          : null;
-
+    Widget priceRow(
+      String label,
+      String value, {
+      bool bold = false,
+      bool discount = false,
+    }) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
+        padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Flexible(child: Text(label)),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: bold
+                      ? theme.colorScheme.onSurface
+                      : theme.colorScheme.onSurfaceVariant,
+                  fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+                ),
+              ),
+            ),
             const SizedBox(width: 12),
-            Flexible(
-              child: Text(value, textAlign: TextAlign.end, style: style),
+            Text(
+              value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: discount ? theme.colorScheme.primary : null,
+                fontWeight: bold || discount
+                    ? FontWeight.w700
+                    : FontWeight.normal,
+              ),
             ),
           ],
         ),
       );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_productDiscount > 0) ...[
-              row(
-                isDe
-                    ? 'Artikel vor Produktrabatten'
-                    : 'Items before product discounts',
-                formatCents(_originalGoods),
-              ),
-              row(
-                isDe ? 'Produktrabatte' : 'Product discounts',
-                '−${formatCents(_productDiscount)}',
-              ),
-            ] else
-              row(isDe ? 'Artikel' : 'Items', formatCents(_goods)),
-
-            if (_discount > 0)
-              row(
-                isDe ? 'Mitgliederrabatt' : 'Member discount',
-                '−${formatCents(_discount)}',
-              ),
-
-            if (_requiresShipping)
-              row(
-                l10n?.shipping ?? 'Shipping',
-                _methodId == null
-                    ? '–'
-                    : (_shipping == 0
-                          ? (l10n?.shippingFree ?? 'Free')
-                          : formatCents(_shipping)),
-              ),
-
-            const Divider(height: 20),
-
-            row(l10n?.total ?? 'Total', formatCents(_total), bold: true),
-
-            if (_credit > 0) ...[
-              const SizedBox(height: 4),
-              row(
-                isDe ? 'Aus Ihrem Guthaben' : 'From your membership credit',
-                '−${formatCents(_credit)}',
-              ),
-              row(
-                _toPay == 0
-                    ? (isDe ? 'Nichts mehr zu zahlen' : 'Nothing left to pay')
-                    : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
-                formatCents(_toPay),
-                bold: _toPay > 0,
-              ),
-            ],
-
-            if (_voucherApplied > 0) ...[
-              const SizedBox(height: 4),
-              row(
-                isDe ? 'Aus Ihren Gutscheinen' : 'From your vouchers',
-                '−${formatCents(_voucherApplied)}',
-              ),
-              row(
-                _toPay == 0
-                    ? (isDe ? 'Nichts mehr zu zahlen' : 'Nothing left to pay')
-                    : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
-                formatCents(_toPay),
-                bold: _toPay > 0,
-              ),
-            ],
-
-            const SizedBox(height: 4),
-
-            Text(
-              l10n?.vatNotice ??
-                  'All prices include VAT. The VAT breakdown is shown on your order.',
-              style: theme.textTheme.bodySmall,
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(
+              alpha: theme.brightness == Brightness.light ? 0.035 : 0,
             ),
-          ],
-        ),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 15, 16, 12),
+            child: Column(
+              children: [
+                if (_productDiscount > 0) ...[
+                  priceRow(
+                    isDe
+                        ? 'Artikel vor Produktrabatten'
+                        : 'Items before product discounts',
+                    formatCents(_originalGoods),
+                  ),
+                  priceRow(
+                    isDe ? 'Produktrabatte' : 'Product discounts',
+                    '−${formatCents(_productDiscount)}',
+                    discount: true,
+                  ),
+                ] else
+                  priceRow(isDe ? 'Artikel' : 'Items', formatCents(_goods)),
+
+                if (_discount > 0)
+                  priceRow(
+                    isDe ? 'Mitgliederrabatt' : 'Member discount',
+                    '−${formatCents(_discount)}',
+                    discount: true,
+                  ),
+
+                if (_requiresShipping)
+                  priceRow(
+                    l10n?.shipping ?? 'Shipping',
+                    _methodId == null
+                        ? '–'
+                        : (_shipping == 0
+                              ? (l10n?.shippingFree ?? 'Free')
+                              : formatCents(_shipping)),
+                  ),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Divider(
+                    height: 1,
+                    color: theme.colorScheme.outlineVariant,
+                  ),
+                ),
+
+                priceRow(
+                  l10n?.total ?? 'Total',
+                  formatCents(_total),
+                  bold: true,
+                ),
+
+                if (_credit > 0) ...[
+                  const SizedBox(height: 4),
+                  priceRow(
+                    isDe ? 'Aus Ihrem Guthaben' : 'From your membership credit',
+                    '−${formatCents(_credit)}',
+                    discount: true,
+                  ),
+                  priceRow(
+                    _toPay == 0
+                        ? (isDe
+                              ? 'Nichts mehr zu zahlen'
+                              : 'Nothing left to pay')
+                        : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
+                    formatCents(_toPay),
+                    bold: true,
+                  ),
+                ],
+
+                if (_voucherApplied > 0) ...[
+                  const SizedBox(height: 4),
+                  priceRow(
+                    isDe ? 'Aus Ihren Gutscheinen' : 'From your vouchers',
+                    '−${formatCents(_voucherApplied)}',
+                    discount: true,
+                  ),
+                  priceRow(
+                    _toPay == 0
+                        ? (isDe
+                              ? 'Nichts mehr zu zahlen'
+                              : 'Nothing left to pay')
+                        : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
+                    formatCents(_toPay),
+                    bold: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.07),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(14),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _credit > 0 || _voucherApplied > 0
+                            ? (isDe ? 'Noch zu zahlen' : 'Remaining to pay')
+                            : (l10n?.total ?? 'Total'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        formatCents(
+                          _credit > 0 || _voucherApplied > 0 ? _toPay : _total,
+                        ),
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.verified_user_outlined,
+                  color: theme.colorScheme.primary,
+                  size: 21,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  isDe ? 'Inkl. MwSt.' : 'VAT included',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                l10n?.vatNotice ??
+                    'All prices include VAT. The VAT breakdown is shown on your order.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  // ---------- body ----------
 
   Widget _body() {
     final l10n = AppLocalizations.of(context);
@@ -1383,12 +1813,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (_loadError != null) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_loadError!),
-            TextButton(onPressed: _load, child: Text(l10n?.retry ?? 'Retry')),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              TextButton(onPressed: _load, child: Text(l10n?.retry ?? 'Retry')),
+            ],
+          ),
         ),
       );
     }
@@ -1411,7 +1845,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 5, 16, 30),
       children: [
         _heading(isDe ? 'Ihre Bestellung' : 'Your order'),
 
@@ -1440,28 +1874,40 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
         if (_requiresShipping) ..._deliverySection(),
 
-        ..._billingSection(),
-
+        _heading(
+          l10n?.checkoutCreditPayment ?? 'Membership and Voucher Payment',
+        ),
         ..._paymentSection(),
-
         ..._voucherSection(),
+        ..._paymentProviders(),
 
-        _heading(l10n?.orderSummary ?? 'Summary'),
+        _heading(l10n?.orderSummary ?? 'Order summary'),
 
         _summary(),
 
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
 
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _accepted,
-          onChanged: _placing
-              ? null
-              : (v) => setState(() => _accepted = v ?? false),
-          title: Text(
-            l10n?.termsAndConditions ??
-                'I accept the terms and conditions and the cancellation policy.',
+        Material(
+          color: _softSurface,
+          borderRadius: BorderRadius.circular(12),
+          child: CheckboxListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 5,
+            ),
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _accepted,
+            onChanged: _placing
+                ? null
+                : (v) => setState(() => _accepted = v ?? false),
+            title: Text(
+              l10n?.termsAndConditions ??
+                  'I accept the terms and conditions and the cancellation policy.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
         ),
 
@@ -1473,7 +1919,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
           if (_serverErrors.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 isDe
                     ? 'Sie können bedenkenlos erneut bestellen: Dieselbe Bestellung wird nie doppelt angelegt.'
@@ -1486,18 +1932,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
+  // ---------- bottom checkout action ----------
+
   Widget? _bottomBar() {
     if (_loading || _cart == null || _items.isEmpty) {
       return null;
     }
 
     final blocker = _blocker;
+    final theme = Theme.of(context);
 
     return Material(
+      color: theme.colorScheme.surface,
       elevation: 8,
       child: SafeArea(
         top: false,
-        child: Padding(
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: theme.colorScheme.outlineVariant,
+                width: 0.7,
+              ),
+            ),
+          ),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1505,25 +1963,57 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             children: [
               if (blocker != null && !_placing)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 9),
                   child: Text(
                     blocker,
-                    style: Theme.of(context).textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
 
-              FilledButton(
-                onPressed: _canPlace ? _place : null,
-                child: _placing
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        '${_placeOrderText(context)} · ${formatCents(_total)}',
-                      ),
+              SizedBox(
+                height: 54,
+                child: FilledButton(
+                  onPressed: _canPlace ? _place : null,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    textStyle: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: _placing
+                      ? const SizedBox(
+                          height: 21,
+                          width: 21,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                _placeOrderText(context),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              formatCents(
+                                _credit > 0 || _voucherApplied > 0
+                                    ? _toPay
+                                    : _total,
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
               ),
             ],
           ),

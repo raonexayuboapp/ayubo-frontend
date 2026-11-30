@@ -17,11 +17,13 @@ class OrderDetailScreen extends StatefulWidget {
   final int orderId;
   final String? number;
   final Map<String, dynamic> user;
+  final ApiService? api;
   const OrderDetailScreen({
     super.key,
     required this.orderId,
     required this.user,
     this.number,
+    this.api,
   });
 
   @override
@@ -33,6 +35,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+
+  ApiService get _api => widget.api ?? ApiService.instance;
 
   bool get _payable =>
       _order?['status'] == 'received' && _order?['payment_status'] == 'unpaid';
@@ -57,7 +61,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     });
 
     try {
-      final order = await ApiService.instance.getOrder(widget.orderId);
+      final order = await _api.getOrder(widget.orderId);
 
       if (!mounted) return;
 
@@ -81,7 +85,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final updated = await Navigator.push<OrderData>(
       context,
       MaterialPageRoute(
-        builder: (_) => PaymentScreen(order: _order!, user: widget.user),
+        builder: (_) =>
+            PaymentScreen(order: _order!, user: widget.user, api: widget.api),
       ),
     );
 
@@ -143,7 +148,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     setState(() => _busy = true);
 
     try {
-      final order = await ApiService.instance.cancelOrder(widget.orderId);
+      final order = await _api.cancelOrder(widget.orderId);
 
       if (!mounted) return;
 
@@ -640,16 +645,10 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           ..._items(items),
           _heading(l10n?.total ?? 'Total'),
           _totals(o['totals'] as OrderData, addresses['shipping'] != null),
-          if (addresses.isNotEmpty) _heading(isDe ? 'Adressen' : 'Addresses'),
           if (addresses['shipping'] != null)
             _addressCard(
               l10n?.shippingAddress ?? 'Delivery address',
               addresses['shipping'] as OrderData,
-            ),
-          if (addresses['billing'] != null)
-            _addressCard(
-              l10n?.billingAddress ?? 'Billing address',
-              addresses['billing'] as OrderData,
             ),
           if (shipments.isNotEmpty) ...[
             _heading(l10n?.shipping ?? 'Shipping'),
