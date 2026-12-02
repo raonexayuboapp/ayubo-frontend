@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 
 /// Downloads an order's receipt and opens it in the device's PDF viewer (which can save or share it).
 /// It shows its own messages, so a screen only has to call it.
@@ -14,20 +15,21 @@ Future<void> downloadReceipt(
   String orderNumber, {
   bool admin = false,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(const SnackBar(content: Text('Preparing your receipt…')));
+  SnackbarService.show(
+    const SnackBar(content: Text('Preparing your receipt…')),
+    context: context,
+  );
 
   final (bytes, error) = await ApiService.instance.downloadReceipt(
     orderId,
     admin: admin,
   );
-  messenger.clearSnackBars();
+  SnackbarService.dismissAll(context: context);
 
   if (bytes == null) {
-    messenger.showSnackBar(
-      SnackBar(content: Text(error ?? 'The receipt could not be downloaded.')),
+    SnackbarService.showMessage(
+      error ?? 'The receipt could not be downloaded.',
+      context: context.mounted ? context : null,
     );
     return;
   }
@@ -39,19 +41,15 @@ Future<void> downloadReceipt(
 
     final result = await OpenFilex.open(file.path, type: 'application/pdf');
     if (result.type != ResultType.done) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'The receipt was saved, but no app on this phone can open PDF files.',
-          ),
-        ),
+      SnackbarService.showMessage(
+        'The receipt was saved, but no app on this phone can open PDF files.',
+        context: context.mounted ? context : null,
       );
     }
   } catch (_) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('The receipt could not be saved on this device.'),
-      ),
+    SnackbarService.showMessage(
+      'The receipt could not be saved on this device.',
+      context: context.mounted ? context : null,
     );
   }
 }

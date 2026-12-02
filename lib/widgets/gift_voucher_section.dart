@@ -6,6 +6,7 @@ import '../screens/checkout_screen.dart';
 import '../screens/vouchers_screen.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../utils/money.dart';
 
 /// "Gift vouchers" on the Family page: a tile per amount on sale. It loads itself and stays hidden when there are
@@ -75,46 +76,43 @@ class _GiftVoucherSectionState extends State<GiftVoucherSection> {
     );
     if (quantity == null || !mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ApiService.instance.addGiftVouchersToCart(
         amount['variant_id'] as int,
         quantity,
       );
       CartState.instance.refresh(); // the badge on the cart tab
-      messenger
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              isDe
-                  ? 'In Ihren Warenkorb gelegt: $quantity × ${formatCents(amount['price_cents'] as int)} Geschenkgutschein.'
-                  : 'Added to your cart: $quantity × ${formatCents(amount['price_cents'] as int)} gift voucher.',
-            ),
-            action: SnackBarAction(
-              label: l10n?.proceedToCheckout ?? 'Checkout',
-              onPressed: () {
-                if (!mounted) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => CheckoutScreen(user: widget.user),
-                  ),
-                );
-              },
-            ),
+      if (!mounted) return;
+      SnackbarService.show(
+        SnackBar(
+          content: Text(
+            isDe
+                ? 'In Ihren Warenkorb gelegt: $quantity × ${formatCents(amount['price_cents'] as int)} Geschenkgutschein.'
+                : 'Added to your cart: $quantity × ${formatCents(amount['price_cents'] as int)} gift voucher.',
           ),
-        );
+          action: SnackBarAction(
+            label: l10n?.proceedToCheckout ?? 'Checkout',
+            onPressed: () {
+              if (!mounted) return;
+              SnackbarService.dismissAll(context: context);
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CheckoutScreen(user: widget.user),
+                ),
+              );
+            },
+          ),
+        ),
+        context: context,
+      );
     } on ApiException catch (e) {
-      if (e.statusCode != 401) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              e.fieldErrors.isNotEmpty
-                  ? e.fieldErrors.values.join('\n')
-                  : e.message,
-            ),
-          ),
+      if (e.statusCode != 401 && mounted) {
+        SnackbarService.showMessage(
+          e.fieldErrors.isNotEmpty
+              ? e.fieldErrors.values.join('\n')
+              : e.message,
+          context: context,
         );
       }
     }

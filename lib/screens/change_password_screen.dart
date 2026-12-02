@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/validators.dart';
 import '../widgets/app_header.dart';
@@ -49,9 +50,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         newPasswordConfirmation: _confirm.text,
       );
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context);
-      messenger.showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('Password changed. Other devices were logged out.'),
           backgroundColor: AppTheme.primaryGreen,
@@ -73,6 +73,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: const AppHeader(
         title: 'Change Password',
         subtitle: 'Account Security',

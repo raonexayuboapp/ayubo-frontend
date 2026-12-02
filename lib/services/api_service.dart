@@ -55,8 +55,12 @@ class ApiService {
       }
     }
 
+    final containsVoucherCodes = Uri.parse(
+      path,
+    ).queryParameters.containsKey('voucher_codes');
+    final loggedPath = containsVoucherCodes ? path.split('?').first : path;
     debugPrint('API BASE URL: ${_dio.options.baseUrl}');
-    debugPrint('REQUEST URL: ${_dio.options.baseUrl}$path');
+    debugPrint('REQUEST URL: ${_dio.options.baseUrl}$loggedPath');
 
     final Response<dynamic> res;
 
@@ -68,9 +72,11 @@ class ApiService {
       );
     } on DioException catch (e) {
       debugPrint('DIO ERROR TYPE: ${e.type}');
-      debugPrint('DIO ERROR MESSAGE: ${e.message}');
-      debugPrint('DIO ERROR DETAILS: ${e.error}');
-      debugPrint('DIO ERROR URL: ${e.requestOptions.uri}');
+      if (!containsVoucherCodes) {
+        debugPrint('DIO ERROR MESSAGE: ${e.message}');
+        debugPrint('DIO ERROR DETAILS: ${e.error}');
+      }
+      debugPrint('DIO ERROR URL: ${_dio.options.baseUrl}$loggedPath');
 
       String message =
           'Cannot reach the server. Please check your network connection.';
@@ -82,7 +88,9 @@ class ApiService {
       } else if (e.type == DioExceptionType.connectionError) {
         message =
             'Unable to connect to server. Ensure your backend is running.';
-      } else if (e.message != null && e.message!.isNotEmpty) {
+      } else if (!containsVoucherCodes &&
+          e.message != null &&
+          e.message!.isNotEmpty) {
         message = e.message!;
       }
 

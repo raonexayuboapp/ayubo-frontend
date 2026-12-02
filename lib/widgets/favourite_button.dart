@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import 'auth_prompt_dialog.dart';
 
 /// A heart that adds or removes a product from the favourites.
@@ -69,9 +70,7 @@ class _FavouriteButtonState extends State<FavouriteButton> {
       widget.onChanged?.call(!target);
       // Suppress raw 401 errors from reaching the user
       if (e.statusCode != 401) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     } finally {
       if (mounted) setState(() => _busy = false);

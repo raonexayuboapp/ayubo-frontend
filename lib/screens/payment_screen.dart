@@ -6,6 +6,8 @@ import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/paypal_payment.dart';
 import '../services/payment_provider.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../utils/receipt_download.dart';
 import '../widgets/app_header.dart';
@@ -181,8 +183,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         return;
       }
       setState(() => _busy = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('The payment failed. You can try again.')),
+      SnackbarService.showMessage(
+        'The payment failed. You can try again.',
+        context: context,
       );
       await _start();
     } on ApiException catch (e) {
@@ -605,6 +608,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         }
       },
       child: Scaffold(
+        backgroundColor: AppTheme.customerBackground(context),
         appBar: AppHeader(
           title: _paidOrder != null ? 'Payment Succeeded' : 'Payment',
           subtitle: 'Order #${widget.order['id']}',

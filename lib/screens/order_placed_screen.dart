@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/payment_provider.dart';
+import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../utils/receipt_download.dart';
 import '../widgets/app_bottom_bar.dart';
@@ -204,7 +205,9 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen> {
           children: [
             Expanded(child: Text(label, style: style)),
             const SizedBox(width: 12),
-            Text(value, style: style),
+            Flexible(
+              child: Text(value, textAlign: TextAlign.end, style: style),
+            ),
           ],
         ),
       );
@@ -385,6 +388,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen> {
         }
       },
       child: Scaffold(
+        backgroundColor: AppTheme.customerBackground(context),
         appBar: AppHeader(
           title: _paid
               ? (l10n?.orderPaid ?? 'Order Paid')

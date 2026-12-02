@@ -6,6 +6,7 @@ import '../screens/family_screen.dart';
 import '../screens/gift_vouchers_screen.dart';
 import '../screens/products_screen.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 
 /// Unified customer navigation bar:
@@ -23,12 +24,19 @@ class AppBottomBar extends StatelessWidget {
   });
 
   /// Opens a tab from anywhere in the application.
+  /// Clears existing snackbars before navigating.
   /// The navigation stack becomes [Home, tab], ensuring Back always returns to Home.
   static Future<void> open(
     BuildContext context,
     int index,
     Map<String, dynamic> user,
   ) async {
+    if (!context.mounted) return;
+
+    // Remove the currently visible snackbar and clear queued snackbars
+    // before changing screens.
+    SnackbarService.dismissAll(context: context);
+
     final Widget? screen = switch (index) {
       1 => ProductsScreen(user: user),
       2 => FamilyScreen(user: user),
@@ -38,16 +46,19 @@ class AppBottomBar extends StatelessWidget {
     };
 
     if (!context.mounted) return;
+
     final nav = Navigator.of(context);
     nav.popUntil((route) => route.isFirst);
-    if (screen != null) nav.push(MaterialPageRoute(builder: (_) => screen));
+
+    if (screen != null) {
+      nav.push(MaterialPageRoute(builder: (_) => screen));
+    }
   }
 
   Widget _cartIcon(int count, {required bool selected}) {
     final icon = Icon(
       selected ? Icons.shopping_bag_rounded : Icons.shopping_bag_outlined,
       size: 22,
-      color: selected ? AppTheme.primaryGreen : null,
     );
     if (count <= 0) return icon;
 
@@ -66,63 +77,60 @@ class AppBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final scheme = Theme.of(context).colorScheme;
+    final isDark = AppTheme.isDark(context);
     final l10n = AppLocalizations.of(context);
     final hasSelection = currentIndex >= 0 && currentIndex <= 4;
 
     return ValueListenableBuilder<int>(
       valueListenable: CartState.instance.count,
       builder: (context, count, _) => Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: isDark ? AppTheme.surfaceDark : Colors.white,
-          border: Border(
-            top: BorderSide(
-              color: AppTheme.brandGold.withValues(alpha: isDark ? 0.35 : 0.22),
-              width: 1,
-            ),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [AppTheme.emeraldDark, AppTheme.bgDark],
+          ),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(
+            color: AppTheme.brandGold.withValues(alpha: isDark ? 0.30 : 0.22),
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-              blurRadius: 16,
+              color: AppTheme.bgDark.withValues(alpha: isDark ? 0.32 : 0.2),
+              blurRadius: 18,
               offset: const Offset(0, -4),
             ),
           ],
         ),
         child: SafeArea(
           top: false,
+          minimum: const EdgeInsets.only(top: 3),
           child: NavigationBarTheme(
             data: NavigationBarThemeData(
-              height: 64,
-              backgroundColor: isDark ? AppTheme.surfaceDark : Colors.white,
+              height: 68,
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
               indicatorColor: hasSelection
-                  ? AppTheme.brandGold.withValues(alpha: 0.22)
+                  ? AppTheme.brandGold.withValues(alpha: 0.17)
                   : Colors.transparent,
+              indicatorShape: const StadiumBorder(),
               labelTextStyle: WidgetStateProperty.resolveWith((states) {
-                if (hasSelection && states.contains(WidgetState.selected)) {
-                  return const TextStyle(
-                    color: AppTheme.brandGoldDark,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 11,
-                  );
-                }
+                final selected =
+                    hasSelection && states.contains(WidgetState.selected);
                 return TextStyle(
-                  color: scheme.onSurface.withValues(alpha: 0.6),
-                  fontWeight: FontWeight.w500,
-                  fontSize: 10.5,
+                  color: selected ? AppTheme.brandGold : Colors.white,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  fontSize: 11,
+                  height: 1.15,
                 );
               }),
               iconTheme: WidgetStateProperty.resolveWith((states) {
-                if (hasSelection && states.contains(WidgetState.selected)) {
-                  return const IconThemeData(
-                    color: AppTheme.primaryGreen,
-                    size: 23,
-                  );
-                }
+                final selected =
+                    hasSelection && states.contains(WidgetState.selected);
                 return IconThemeData(
-                  color: scheme.onSurface.withValues(alpha: 0.6),
-                  size: 22,
+                  color: selected ? AppTheme.brandGold : Colors.white,
+                  size: 23,
                 );
               }),
             ),
@@ -130,7 +138,9 @@ class AppBottomBar extends StatelessWidget {
               selectedIndex: hasSelection ? currentIndex : 0,
               elevation: 0,
               onDestinationSelected: (i) {
-                if (!hasSelection || i != currentIndex) open(context, i, user);
+                if (!hasSelection || i != currentIndex) {
+                  open(context, i, user);
+                }
               },
               destinations: [
                 NavigationDestination(

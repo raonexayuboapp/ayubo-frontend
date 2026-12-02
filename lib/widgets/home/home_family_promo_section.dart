@@ -57,7 +57,7 @@ class HomeFamilyPromoSection extends StatelessWidget {
     final isDark = AppTheme.isDark(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
@@ -86,11 +86,11 @@ class HomeFamilyPromoSection extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [
                 isDark
-                    ? const Color(0xFF0B1710).withValues(alpha: 0.94)
-                    : AppTheme.emeraldDark.withValues(alpha: 0.93),
+                    ? const Color(0xFF0B1710).withValues(alpha: 0.68)
+                    : AppTheme.emeraldDark.withValues(alpha: 0.62),
                 isDark
-                    ? const Color(0xFF12241A).withValues(alpha: 0.90)
-                    : const Color(0xFF1B4332).withValues(alpha: 0.90),
+                    ? const Color(0xFF12241A).withValues(alpha: 0.58)
+                    : const Color(0xFF1B4332).withValues(alpha: 0.48),
               ],
             ),
           ),

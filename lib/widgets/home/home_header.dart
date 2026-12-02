@@ -21,9 +21,10 @@ class HomeHeader extends StatelessWidget {
 
   bool get _isGuest => user == null || user!.isEmpty || user!['id'] == null;
 
-  String _greetingText(BuildContext context) {
+  String? _greetingText(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final hour = DateTime.now().hour;
+
     final greeting = hour < 12
         ? (l10n?.greetingMorning ?? 'Good morning')
         : (hour < 17
@@ -31,10 +32,12 @@ class HomeHeader extends StatelessWidget {
               : (l10n?.greetingEvening ?? 'Good evening'));
 
     final firstName = user?['first_name'] as String?;
+
     if (firstName != null && firstName.trim().isNotEmpty) {
       return '$greeting, ${firstName.trim()}';
     }
-    return l10n?.welcomeGuest ?? 'Welcome to Ayubo Organics';
+
+    return null;
   }
 
   Future<void> _handleProfileTap(BuildContext context) async {
@@ -43,6 +46,7 @@ class HomeHeader extends StatelessWidget {
 
     if (_isGuest && !await ApiService.instance.hasToken()) {
       if (!context.mounted) return;
+
       final loggedUser = await showAuthPrompt(
         context,
         title: isDe ? 'Ayubo-Konto' : 'Ayubo Account',
@@ -50,151 +54,167 @@ class HomeHeader extends StatelessWidget {
             ? 'Melden Sie sich an oder erstellen Sie ein Konto, um Ihr Profil anzuzeigen, Adressen zu verwalten und Ihren Bestellverlauf einzusehen.'
             : 'Sign in or create an account to view your profile, manage addresses, and check order history.',
       );
+
       if (loggedUser == null || !context.mounted) return;
+
       await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => ProfileScreen(user: loggedUser)),
       );
+
       onProfileClosed();
       return;
     }
 
     if (!context.mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ProfileScreen(user: user ?? const {})),
     );
+
     onProfileClosed();
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
+    final isAdmin = user?['role'] == 'admin';
+    final greeting = _greetingText(context);
 
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
-        child: Row(
-          children: [
-            // Brand Logo & Greeting Column
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Image.asset(
-                        'assets/images/Ayubo_logo.png',
-                        width: 28,
-                        height: 28,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.spa_rounded,
-                          size: 24,
-                          color: AppTheme.primaryGreen,
+    const actionSize = 48.0;
+    final wingWidth = isAdmin ? actionSize * 2 : actionSize;
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppTheme.emeraldDark,
+        image: DecorationImage(
+          image: AssetImage('assets/images/tea plantation.jpg'),
+          fit: BoxFit.cover,
+          alignment: Alignment.center,
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppTheme.emeraldDark.withValues(alpha: 0.48),
+              const Color(0xFF10251A).withValues(alpha: 0.64),
+              AppTheme.emeraldDark,
+            ],
+            stops: const [0, 0.65, 1],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    SizedBox(
+                      width: wingWidth,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _headerAction(
+                          tooltip: l10n?.settingsTitle ?? 'Settings',
+                          icon: Icons.tune_rounded,
+                          onPressed: onOpenSettings,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Ayubo Organics',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: -0.3,
-                          color: AppTheme.textPrimary(context),
-                        ),
+                    ),
+                    Expanded(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Image.asset(
+                            'assets/images/Ayubo_logo.png',
+                            width: 65,
+                            height: 65,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.spa_rounded,
+                              size: 24,
+                              color: AppTheme.brandGold,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
+                    ),
+                    SizedBox(
+                      width: wingWidth,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          if (isAdmin)
+                            _headerAction(
+                              tooltip: 'Admin Panel',
+                              icon: Icons.admin_panel_settings_outlined,
+                              accent: true,
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => AdminMenuScreen(
+                                      currentUserId: user?['id'] as int? ?? 0,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          _headerAction(
+                            tooltip: l10n?.navProfile ?? 'Profile',
+                            icon: _isGuest
+                                ? Icons.person_outline_rounded
+                                : Icons.person_rounded,
+                            onPressed: () => _handleProfileTap(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (greeting != null) ...[
+                  const SizedBox(height: 4),
                   Text(
-                    _greetingText(context),
+                    greeting,
+                    textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w500,
-                      color: AppTheme.textSecondary(context),
+                      color: Colors.white.withValues(alpha: 0.9),
                     ),
                   ),
                 ],
-              ),
-            ),
-
-            // Header Actions: Admin, Settings, Cart, Profile
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (user?['role'] == 'admin') ...[
-                  IconButton(
-                    tooltip: 'Admin Panel',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(
-                      Icons.admin_panel_settings_outlined,
-                      size: 22,
-                      color: AppTheme.brandGoldDark,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdminMenuScreen(
-                            currentUserId: user?['id'] as int? ?? 0,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-
-                // Settings icon
-                IconButton(
-                  tooltip: l10n?.settingsTitle ?? 'Settings',
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.tune_rounded,
-                    size: 21,
-                    color: AppTheme.textSecondary(context),
-                  ),
-                  onPressed: onOpenSettings,
-                ),
-
-                const SizedBox(width: 4),
-
-                // Profile Avatar / Icon
-                IconButton(
-                  tooltip: l10n?.navProfile ?? 'Profile',
-                  visualDensity: VisualDensity.compact,
-                  icon: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppTheme.cardSubtleColor(context),
-                      border: Border.all(
-                        color: AppTheme.borderColor(context),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Icon(
-                      _isGuest
-                          ? Icons.person_outline_rounded
-                          : Icons.person_rounded,
-                      size: 18,
-                      color: _isGuest
-                          ? scheme.onSurface.withValues(alpha: 0.6)
-                          : AppTheme.primaryGreen,
-                    ),
-                  ),
-                  onPressed: () => _handleProfileTap(context),
-                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _headerAction({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    bool accent = false,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(48),
+        padding: EdgeInsets.zero,
+        foregroundColor: accent ? AppTheme.brandGold : Colors.white,
+      ),
+      onPressed: onPressed,
+      icon: Icon(icon, size: 23),
     );
   }
 }

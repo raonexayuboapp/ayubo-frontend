@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_header.dart';
 
 typedef LoyaltyTransactionData = Map<String, dynamic>;
@@ -57,9 +60,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         }
       });
       if (!reset) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -209,33 +210,15 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
         child: CircularProgressIndicator(color: goldColor, strokeWidth: 2),
       );
     } else if (_error != null) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 40,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: () => _load(reset: true),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(l10n?.retry ?? 'Retry'),
-                style: TextButton.styleFrom(foregroundColor: goldColor),
-              ),
-            ],
-          ),
-        ),
+      final isDe = l10n?.localeName.startsWith('de') ?? false;
+      body = AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: isDe
+            ? 'Treuepunkte nicht verfügbar'
+            : 'Loyalty points unavailable',
+        message: _error,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: () => _load(reset: true),
       );
     } else {
       final hasMore = _items.length < _total;
@@ -301,6 +284,7 @@ class _LoyaltyScreenState extends State<LoyaltyScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.loyaltyRewards ?? 'Ayubo Loyalty Rewards',
         subtitle: isDe ? 'Punkte & Belohnungsstufen' : 'Points & reward tiers',

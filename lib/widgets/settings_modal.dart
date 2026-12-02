@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_settings_provider.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 
 void showAppSettingsModal(BuildContext context) {
@@ -200,7 +201,7 @@ void showAppSettingsModal(BuildContext context) {
                           } catch (e) {
                             if (!context.mounted) return;
 
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            SnackbarService.show(
                               const SnackBar(
                                 content: Text(
                                   'Language changed on this device, '
@@ -208,6 +209,7 @@ void showAppSettingsModal(BuildContext context) {
                                 ),
                                 duration: Duration(seconds: 4),
                               ),
+                              context: context,
                             );
                           }
                         },

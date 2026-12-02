@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/membership_status.dart';
 import '../utils/membership_style.dart';
@@ -34,7 +35,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   static const Color _ink = Color(0xFF292C25);
   static const Color _mutedInk = Color(0xFF77786F);
-  static const Color _cream = Color(0xFFF7F4EC);
   static const Color _paper = Color(0xFFFFFEFA);
   static const Color _gold = Color(0xFFC5A46D);
   static const Color _deepGold = Color(0xFF9B7946);
@@ -206,9 +206,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       });
 
       if (_data != null && e.statusCode != 401) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     } catch (_) {
       if (!mounted) return;
@@ -274,9 +272,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final blocked = joinBlockedMessage(_membership);
 
     if (blocked != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(blocked)));
+      SnackbarService.showMessage(blocked, context: context);
       return;
     }
 
@@ -284,10 +280,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
     final variantId = _asInt(plan['variant_id']);
 
     if (planId == null && variantId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This membership plan cannot be ordered online.'),
-        ),
+      SnackbarService.showMessage(
+        'This membership plan cannot be ordered online.',
+        context: context,
       );
       return;
     }
@@ -322,9 +317,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
       }
 
       if (mounted && e.statusCode != 401) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -345,12 +338,9 @@ class _FamilyScreenState extends State<FamilyScreen> {
     if (planId == null) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Your previous membership plan could not be identified. Please contact support.',
-          ),
-        ),
+      SnackbarService.showMessage(
+        'Your previous membership plan could not be identified. Please contact support.',
+        context: context,
       );
 
       return;
@@ -377,42 +367,41 @@ class _FamilyScreenState extends State<FamilyScreen> {
   }
 
   void _showCartSnack(String text, String actionLabel, VoidCallback onAction) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 4),
-          backgroundColor: AppTheme.primaryGreen,
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white),
+    SnackbarService.show(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        backgroundColor: AppTheme.primaryGreen,
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TextButton(
+              onPressed: () {
+                SnackbarService.dismissAll(context: context);
+                onAction();
+              },
+              child: Text(
+                actionLabel,
+                maxLines: 1,
+                style: const TextStyle(
+                  color: AppTheme.brandGold,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  onAction();
-                },
-                child: Text(
-                  actionLabel,
-                  maxLines: 1,
-                  style: const TextStyle(
-                    color: AppTheme.brandGold,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+      context: context,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -468,10 +457,6 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
   Color _surface(BuildContext context) {
     return AppTheme.isDark(context) ? const Color(0xFF19231D) : _paper;
-  }
-
-  Color _pageBackground(BuildContext context) {
-    return AppTheme.isDark(context) ? const Color(0xFF101812) : _cream;
   }
 
   Color _primaryText(BuildContext context) {
@@ -1144,7 +1129,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 25),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1211,14 +1196,16 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
     return Padding(
       key: _plansKey,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           _sectionHeading(
             context,
-            eyebrow: 'CHOOSE YOUR EXPERIENCE',
+            eyebrow: isDe
+                ? 'PASSEND FÜR IHREN ALLTAG'
+                : 'CHOOSE YOUR EXPERIENCE',
             title: isDe ? 'Mitgliedschaftspläne' : 'Membership plans',
             description: isDe
                 ? 'Wählen Sie den passenden Plan für Ihren Alltag.'
@@ -1304,7 +1291,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
 
     final durationText = durationMonths != null && durationMonths > 0
         ? (isDe ? '$durationMonths Monate' : '$durationMonths Months')
-        : (isDe ? 'Jahresplan' : 'Annual Plan');
+        : (isDe ? 'MITGLIEDSCHAFT' : 'MEMBERSHIP');
 
     final cardBackground = isDark ? const Color(0xFF19231D) : _paper;
 
@@ -1715,7 +1702,7 @@ class _FamilyScreenState extends State<FamilyScreen> {
     }
 
     return Scaffold(
-      backgroundColor: _pageBackground(context),
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.familyTitle ?? 'Ayubo Family',
         subtitle:

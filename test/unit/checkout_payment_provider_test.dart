@@ -8,6 +8,7 @@ import 'package:ayubo_customer_app/screens/order_detail_screen.dart';
 import 'package:ayubo_customer_app/screens/payment_screen.dart';
 import 'package:ayubo_customer_app/services/api_service.dart';
 import 'package:ayubo_customer_app/services/payment_provider.dart';
+import 'package:ayubo_customer_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,13 @@ class _CheckoutApi implements ApiService {
   final orders = <Map<String, dynamic>>[];
   final started = <int>[];
   final previewSources = <String?>[];
+  final previewVoucherIds = <List<int>?>[];
+  final previewVoucherCodes = <List<String>?>[];
+  final walletPages = <int, List<Map<String, dynamic>>>{};
+  final walletDetails = <int, Map<String, dynamic>>{};
+  final requestedVoucherDetails = <int>[];
+  final additionalVouchers = <Map<String, dynamic>>[];
+  bool failVoucherLoadOnce = false;
   bool returnDevAction = false;
   bool requiresShipping = false;
   final addresses = <Map<String, dynamic>>[];
@@ -61,9 +69,29 @@ class _CheckoutApi implements ApiService {
   }
 
   @override
-  Future<List<Map<String, dynamic>>> usableVouchers() async => [
-    if (voucherDue != null) {'id': 44, 'suffix': 'QA44', 'balance_cents': 895},
-  ];
+  Future<List<Map<String, dynamic>>> usableVouchers() async {
+    if (failVoucherLoadOnce) {
+      failVoucherLoadOnce = false;
+      throw ApiException('Wallet unavailable');
+    }
+    return [
+      if (voucherDue != null)
+        {'id': 44, 'suffix': 'QA44', 'balance_cents': 895},
+      ...additionalVouchers,
+    ];
+  }
+
+  @override
+  Future<Map<String, dynamic>> listVouchers({int page = 1}) async => {
+    'vouchers': walletPages[page] ?? <Map<String, dynamic>>[],
+    'meta': {'total_pages': walletPages.length},
+  };
+
+  @override
+  Future<Map<String, dynamic>> getVoucher(int id) async {
+    requestedVoucherDetails.add(id);
+    return walletDetails[id]!;
+  }
 
   @override
   Future<Map<String, dynamic>> shippingQuote({
@@ -89,6 +117,8 @@ class _CheckoutApi implements ApiService {
     List<int>? voucherIds,
   }) async {
     previewSources.add(paymentSource);
+    previewVoucherIds.add(voucherIds);
+    previewVoucherCodes.add(voucherCodes);
     if (paymentSource == 'membership_credit') await membershipPreview?.future;
     amountDue = switch (paymentSource) {
       'membership_credit' => membershipDue ?? 895,
@@ -107,7 +137,7 @@ class _CheckoutApi implements ApiService {
             'pay_cents': membershipDue,
           },
         },
-      if (voucherIds?.contains(44) == true)
+      if (voucherIds?.contains(44) == true || voucherCodes?.isNotEmpty == true)
         'voucher': {
           'available': true,
           'pricing': {
@@ -176,15 +206,25 @@ Future<void> _open(
   WidgetTester tester,
   _CheckoutApi api, {
   Locale locale = const Locale('en'),
+  Size surfaceSize = const Size(800, 1650),
+  double textScale = 1,
+  ThemeData? theme,
   Widget? home,
 }) async {
-  await tester.binding.setSurfaceSize(const Size(800, 1650));
+  await tester.binding.setSurfaceSize(surfaceSize);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       home: home ?? CheckoutScreen(user: const {'id': 5}, api: api),
     ),
   );
@@ -205,6 +245,8 @@ Future<void> _place(
   WidgetTester tester,
   _CheckoutApi api, {
   String source = 'transaction',
+  List<int>? voucherIds,
+  List<String>? voucherCodes,
 }) async {
   final terms = find.widgetWithText(
     CheckboxListTile,
@@ -234,7 +276,10 @@ Future<void> _place(
     'accept_terms': true,
     'payment_source': source,
     'pay_with_membership': source == 'membership_credit',
-    if (source == 'gift_voucher') 'voucher_ids': [44],
+    if (voucherCodes != null) 'voucher_codes': voucherCodes,
+    if (voucherIds != null ||
+        (source == 'gift_voucher' && voucherCodes == null))
+      'voucher_ids': voucherIds ?? [44],
     if (api.requiresShipping) 'shipping_address_id': 7,
     if (api.requiresShipping) 'shipping_method_id': 3,
   });
@@ -412,6 +457,94 @@ void main() {
     expect(api.orders.single['payment_method'], 'paypal');
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'checkout uses the Family canvas and wide footer in $brightness',
+      (tester) async {
+        final isDark = brightness == Brightness.dark;
+        await _open(
+          tester,
+          _CheckoutApi(),
+          theme: isDark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        );
+
+        final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+        final familyCanvas = isDark
+            ? const Color(0xFF101812)
+            : const Color(0xFFF7F4EC);
+        expect(scaffold.backgroundColor, familyCanvas);
+        expect(
+          tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+          familyCanvas,
+        );
+
+        final footer = find.byWidget(scaffold.bottomNavigationBar!);
+        final payable = find.descendant(
+          of: footer,
+          matching: find.text('€8.95'),
+        );
+        final action = find.descendant(
+          of: footer,
+          matching: find.text('Place Order'),
+        );
+        expect(
+          tester.getCenter(payable).dx,
+          lessThan(tester.getCenter(action).dx),
+        );
+        expect(
+          tester.getCenter(payable).dy,
+          closeTo(tester.getCenter(action).dy, 1),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'German checkout remains usable at narrow width and larger text',
+    (tester) async {
+      final api = _CheckoutApi();
+      await _open(
+        tester,
+        api,
+        locale: const Locale('de'),
+        surfaceSize: const Size(320, 640),
+        textScale: 1.4,
+      );
+
+      final paypal = find.text('PayPal');
+      await tester.scrollUntilVisible(
+        paypal,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(paypal);
+      await tester.pumpAndSettle();
+      await tester.tap(paypal.hitTestable());
+      await tester.pumpAndSettle();
+      expect(_selected(tester, 'PayPal'), isTrue);
+
+      final terms = find.byType(CheckboxListTile);
+      await tester.scrollUntilVisible(
+        terms,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(terms);
+      await tester.pumpAndSettle();
+      await tester.tap(terms.hitTestable());
+      await tester.pumpAndSettle();
+
+      final placeOrder = find.widgetWithText(
+        FilledButton,
+        'Zahlungspflichtig bestellen',
+      );
+      expect(placeOrder.hitTestable(), findsOneWidget);
+      expect(tester.widget<FilledButton>(placeOrder).onPressed, isNotNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('localized provider selector supports switching back', (
     tester,
   ) async {
@@ -449,6 +582,113 @@ void main() {
       await _place(tester, api, source: 'membership_credit');
       expect(find.text('Pay Now'), findsNothing);
       expect(api.started, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a purchased bearer voucher is selectable directly from checkout',
+    (tester) async {
+      const purchased = <String, dynamic>{
+        'id': 45,
+        'kind': 'gift_voucher',
+        'state': 'active',
+        'currency': 'EUR',
+        'suffix': 'NPQR',
+        'balance_cents': 895,
+      };
+      final claimedByAnotherCustomer = {
+        ...purchased,
+        'id': 46,
+        'suffix': 'QA46',
+      };
+      final api = _CheckoutApi()
+        ..voucherDue = 0
+        ..walletPages[1] = [claimedByAnotherCustomer]
+        ..walletPages[2] = [purchased]
+        ..walletDetails[45] = {...purchased, 'code': 'ABCD-EFGH-JKLM-NPQR'}
+        ..walletDetails[46] = {...claimedByAnotherCustomer, 'code': null};
+      await _open(tester, api);
+
+      final voucher = find.widgetWithText(
+        CheckboxListTile,
+        'Voucher •••• NPQR',
+      );
+      expect(voucher, findsOneWidget);
+      expect(find.text('Voucher •••• QA46'), findsNothing);
+      expect(api.requestedVoucherDetails, [46, 45]);
+
+      await tester.tap(voucher);
+      await tester.pumpAndSettle();
+      expect(api.previewVoucherIds.last, isNull);
+      expect(api.previewVoucherCodes.last, ['ABCDEFGHJKLMNPQR']);
+      await _place(
+        tester,
+        api,
+        source: 'gift_voucher',
+        voucherCodes: ['ABCDEFGHJKLMNPQR'],
+      );
+    },
+  );
+
+  testWidgets(
+    'lists all available vouchers and previews exactly the selected IDs',
+    (tester) async {
+      final api = _CheckoutApi()
+        ..membershipDue = 300
+        ..voucherDue = 500
+        ..additionalVouchers.add({
+          'id': 45,
+          'suffix': 'QA45',
+          'balance_cents': 300,
+          'expires_at': '2027-12-31',
+        });
+      await _open(tester, api);
+      final first = find.widgetWithText(CheckboxListTile, 'Voucher •••• QA44');
+      final second = find.widgetWithText(CheckboxListTile, 'Voucher •••• QA45');
+      expect(first, findsOneWidget);
+      expect(second, findsOneWidget);
+      expect(find.textContaining('2027-12-31'), findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(first).value, isFalse);
+      expect(tester.widget<CheckboxListTile>(second).value, isFalse);
+
+      await tester.tap(find.textContaining('Pay with Membership'));
+      await tester.pumpAndSettle();
+      expect(first, findsOneWidget);
+      expect(second, findsOneWidget);
+
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(api.previewSources.last, 'gift_voucher');
+      expect(api.previewVoucherIds.last, [44]);
+
+      await tester.tap(second);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(second).value, isTrue);
+      expect(api.previewVoucherIds.last, [44, 45]);
+
+      await tester.tap(second);
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(second).value, isFalse);
+      expect(api.previewVoucherIds.last, [44]);
+    },
+  );
+
+  testWidgets(
+    'a voucher list failure offers retry and keeps code entry available',
+    (tester) async {
+      final api = _CheckoutApi()
+        ..voucherDue = 500
+        ..failVoucherLoadOnce = true;
+      await _open(tester, api);
+      expect(find.text('Could not load your vouchers.'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Voucher code'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not load your vouchers.'), findsNothing);
+      expect(
+        find.widgetWithText(CheckboxListTile, 'Voucher •••• QA44'),
+        findsOneWidget,
+      );
     },
   );
 

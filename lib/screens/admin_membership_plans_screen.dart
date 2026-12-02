@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/localized_content.dart';
 import '../utils/money.dart';
 import 'admin_membership_plan_form_screen.dart';
@@ -30,7 +31,7 @@ class _AdminMembershipPlansScreenState
   }
 
   void _snack(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      SnackbarService.showMessage(text, context: context);
 
   Future<void> _load() async {
     setState(() {

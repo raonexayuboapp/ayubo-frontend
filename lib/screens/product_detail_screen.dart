@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'checkout_screen.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
+import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/auth_prompt_dialog.dart';
 import '../widgets/favourite_button.dart';
@@ -28,9 +29,6 @@ class ProductDetailScreen extends StatefulWidget {
 }
 
 class _ProductDetailScreenState extends State<ProductDetailScreen> {
-  /// Maximum quantity per order, by product type.
-  /// The server enforces the same limits. Courses cannot currently be
-  /// purchased through the app.
   static const _maxByType = {
     'physical': 99,
     'gift_voucher': 10,
@@ -72,55 +70,35 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  void _snack(String text, {bool showCheckout = false}) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          backgroundColor: AppTheme.primaryGreen,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          duration: const Duration(seconds: 4),
-          action: showCheckout
-              ? SnackBarAction(
-                  label: 'Checkout',
-                  textColor: AppTheme.brandGold,
-                  onPressed: _openCheckout,
-                )
-              : null,
-        ),
-      );
-  }
+  void _snack(String text, {bool showCartAction = false}) {
+    if (!mounted) return;
 
-  /// Loads the current authenticated customer and opens checkout.
-  /// ProductDetailScreen does not receive the user map through its constructor,
-  /// so retrieve the latest profile from the authenticated API session.
-  Future<void> _openCheckout() async {
-    try {
-      final hasToken = await ApiService.instance.hasToken();
-
-      if (!mounted) return;
-
-      if (!hasToken) {
-        _snack('Please sign in to continue to checkout.');
-        return;
-      }
-
-      final user = await ApiService.instance.me();
-
-      if (!mounted) return;
-
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute(builder: (_) => CheckoutScreen(user: user)));
-    } on ApiException catch (e) {
-      if (mounted) {
-        _snack(e.message);
-      }
-    }
+    SnackbarService.show(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: AppTheme.primaryGreen,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 4),
+        action: showCartAction
+            ? SnackBarAction(
+                label:
+                    (AppLocalizations.of(
+                          context,
+                        )?.localeName.startsWith('de') ??
+                        false)
+                    ? 'Warenkorb'
+                    : 'View Cart',
+                textColor: AppTheme.brandGold,
+                onPressed: () {
+                  SnackbarService.dismissAll(context: context);
+                  AppBottomBar.open(context, 4, const {});
+                },
+              )
+            : null,
+      ),
+      context: context,
+    );
   }
 
   Future<void> _load({bool preserveSelection = false}) async {
@@ -147,6 +125,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
     try {
       final p = await ApiService.instance.getProduct(widget.productId);
+
+      // DEBUG: Log the full product response for comparison with Home Screen.
+      debugPrint('DETAIL PRODUCT: $p');
 
       if (!mounted || requestId != _loadRequestId) return;
 
@@ -220,7 +201,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         isDe
             ? 'In Ihren Warenkorb gelegt. Sie haben $count Artikel in Ihrem Warenkorb.'
             : 'Added to your cart. You have $count item${count == 1 ? '' : 's'} in your cart.',
-        showCheckout: true,
+        showCartAction: true,
       );
     } on ApiException catch (e) {
       if (mounted && e.statusCode != 401) {
@@ -280,10 +261,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return isDe ? 'ANGEBOT' : 'SALE';
   }
 
-  // ===========================================================================
-  // 1. IMAGE GALLERY
-  // ===========================================================================
-
   Widget _buildImageGallery(
     List<ProductData> images,
     ProductData? variant,
@@ -318,7 +295,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         return ProductImage(url: images[idx]['url'] as String?);
                       },
                     ),
-
               if (images.length > 1)
                 Positioned(
                   left: 0,
@@ -338,7 +314,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
                 ),
-
               if (images.length > 1)
                 Positioned(
                   bottom: 12,
@@ -367,7 +342,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ],
           ),
         ),
-
         if (hasDiscount && variant != null)
           Positioned(
             top: 0,
@@ -412,10 +386,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ],
     );
   }
-
-  // ===========================================================================
-  // 2. ORGANIC QUALITY HIGHLIGHT PILLS
-  // ===========================================================================
 
   Widget _buildHighlightPills(bool isDe) {
     final items = [
@@ -471,10 +441,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ===========================================================================
-  // 3. PRICE AND STOCK
-  // ===========================================================================
-
   Widget _priceAndStockSection(
     ProductData variant,
     String type,
@@ -490,9 +456,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
               formatCents(currentPrice),
@@ -505,8 +472,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     : AppTheme.goldAccent(context),
               ),
             ),
-            if (hasDiscount) ...[
-              const SizedBox(width: 10),
+            if (hasDiscount)
               Text(
                 formatCents(originalPrice),
                 style: TextStyle(
@@ -515,15 +481,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   color: AppTheme.textSecondary(context),
                 ),
               ),
-            ],
-            const SizedBox(width: 8),
             Text(
               AppLocalizations.of(context)?.taxIncluded ?? 'incl. VAT',
               style: AppTheme.captionStyle(context),
             ),
           ],
         ),
-
         if (hasDiscount) ...[
           const SizedBox(height: 6),
           Text(
@@ -537,7 +500,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ),
           ),
         ],
-
         if (type == 'physical') ...[
           const SizedBox(height: 14),
           Container(
@@ -590,10 +552,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ],
     );
   }
-
-  // ===========================================================================
-  // 4. VARIANT / PACK SIZE SELECTOR
-  // ===========================================================================
 
   Widget _buildVariantSelector(List<ProductData> variants) {
     if (variants.length <= 1) {
@@ -676,10 +634,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ],
     );
   }
-
-  // ===========================================================================
-  // 5. TRUST AND DELIVERY GRID
-  // ===========================================================================
 
   Widget _buildTrustGrid(bool isDe) {
     final cards = [
@@ -765,10 +719,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ===========================================================================
-  // 6. COLLAPSIBLE PRODUCT INFORMATION
-  // ===========================================================================
-
   Widget _buildAccordionSection(
     String title,
     String? text,
@@ -820,10 +770,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       ),
     );
   }
-
-  // ===========================================================================
-  // 7. STICKY BOTTOM PURCHASE BAR
-  // ===========================================================================
 
   Widget? _buildStickyBottomBar() {
     if (_loading || _error != null || _product == null) {
@@ -946,10 +892,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ===========================================================================
-  // MAIN BODY
-  // ===========================================================================
-
   Widget _body() {
     final scheme = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context);
@@ -1003,12 +945,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
       children: [
-        // 1. Image gallery
         _buildImageGallery(images, v, isDe),
-
         const SizedBox(height: 20),
-
-        // 2. Category tags
         if (categories.isNotEmpty) ...[
           Wrap(
             spacing: 6,
@@ -1038,8 +976,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
           const SizedBox(height: 8),
         ],
-
-        // 3. Product title
         Text(
           p['name'] as String,
           style: TextStyle(
@@ -1050,26 +986,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             color: AppTheme.textPrimary(context),
           ),
         ),
-
         const SizedBox(height: 14),
-
-        // 4. Organic quality highlights
         _buildHighlightPills(isDe),
-
         const SizedBox(height: 12),
-
-        // 5. Price and stock availability
         if (v != null) _priceAndStockSection(v, type, inStock, isDe, scheme),
-
-        // 6. Pack size selector
         _buildVariantSelector(variants),
-
-        // 7. Trust and delivery information
         _buildTrustGrid(isDe),
-
         const SizedBox(height: 10),
-
-        // 8. Product information
         _buildAccordionSection(
           l10n?.description ?? 'Description',
           p['description'] as String?,
@@ -1096,15 +1019,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) {
+          SnackbarService.dismissAll(context: context);
           Navigator.pop(context, _favourite);
         }
       },
       child: Scaffold(
+        backgroundColor: AppTheme.customerBackground(context),
         appBar: AppHeader(
           title: _product?['name'] as String? ?? widget.title,
           subtitle: _product?['category']?['name'] as String?,
           showBackButton: true,
-          onBack: () => Navigator.pop(context, _favourite),
+          onBack: () {
+            SnackbarService.dismissAll(context: context);
+            Navigator.pop(context, _favourite);
+          },
           actions: [
             if (_favourite != null)
               Padding(

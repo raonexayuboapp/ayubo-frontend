@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/navigation.dart';
 import '../utils/validators.dart';
@@ -161,12 +162,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
         _loading = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('Profile updated successfully.'),
           backgroundColor: AppTheme.primaryGreen,
           behavior: SnackBarBehavior.floating,
         ),
+        context: context,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -191,11 +193,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
 
     if (deleted == true && mounted) {
-      final messenger = ScaffoldMessenger.of(context);
-
       goTo(context, const HomeScreen(user: null));
 
-      messenger.showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('Your account was deleted.'),
           behavior: SnackBarBehavior.floating,
@@ -984,6 +984,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.myProfile ?? 'My Profile',
         subtitle: isDe ? 'Konto & Einstellungen' : 'Account & Preferences',

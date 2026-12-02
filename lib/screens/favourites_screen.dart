@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../widgets/app_header.dart';
@@ -57,11 +58,12 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
         }
       });
       if (!reset) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        SnackbarService.show(
           SnackBar(
             content: Text(e.message),
             backgroundColor: AppTheme.primaryGreen,
           ),
+          context: context,
         );
       }
     }
@@ -290,6 +292,7 @@ class _FavouritesScreenState extends State<FavouritesScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: isDe ? 'Meine Favoriten' : 'My Favourites',
         subtitle:

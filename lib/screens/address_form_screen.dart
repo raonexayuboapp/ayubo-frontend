@@ -234,6 +234,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: _editing
             ? (l10n?.editShippingAddress ?? 'Edit shipping address')

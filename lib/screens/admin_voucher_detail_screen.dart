@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
 import '../widgets/voucher_state_chip.dart';
@@ -31,7 +32,7 @@ class _AdminVoucherDetailScreenState extends State<AdminVoucherDetailScreen> {
   }
 
   void _snack(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      SnackbarService.showMessage(text, context: context);
 
   Future<void> _load({bool silent = false}) async {
     if (!silent) {

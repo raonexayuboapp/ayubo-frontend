@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/compact_product_card.dart';
@@ -241,12 +244,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
       });
 
       if (!reset) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        SnackbarService.show(
           SnackBar(
             content: Text(e.message),
             backgroundColor: AppTheme.primaryGreen,
             behavior: SnackBarBehavior.floating,
           ),
+          context: context,
         );
       }
     } catch (_) {
@@ -511,6 +515,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   // ===========================================================================
   // 4. PRODUCT GRID & STATES
   // ===========================================================================
+
   Widget _buildContent() {
     if (_loading && _products.isEmpty) {
       return const Expanded(
@@ -525,39 +530,14 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
     if (_error != null && _products.isEmpty) {
       return Expanded(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardSubtleColor(context),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.wifi_off_rounded,
-                    size: 32,
-                    color: AppTheme.goldAccent(context),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.bodyStyle(context),
-                ),
-                const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () => _load(),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(_isGerman ? 'Erneut versuchen' : 'Try Again'),
-                ),
-              ],
-            ),
-          ),
+        child: AppEmptyState(
+          icon: Icons.wifi_off_rounded,
+          title: _isGerman
+              ? 'Produkte nicht verfügbar'
+              : 'Products unavailable',
+          message: _error,
+          actionLabel: AppLocalizations.of(context)?.retry ?? 'Retry',
+          onAction: () => _load(),
         ),
       );
     }
@@ -566,63 +546,16 @@ class _ProductsScreenState extends State<ProductsScreen> {
       final hasActiveFilter = _searchQuery.isNotEmpty || _categoryId != null;
 
       return Expanded(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppTheme.cardSubtleColor(context),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppTheme.borderColor(context)),
-                  ),
-                  child: Icon(
-                    Icons.spa_outlined,
-                    size: 34,
-                    color: AppTheme.goldAccent(context),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  _isGerman ? 'Keine Produkte gefunden' : 'No products found',
-                  style: AppTheme.sectionHeadingStyle(context),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _isGerman
-                      ? 'Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie.'
-                      : 'Try another search term or explore a different category.',
-                  textAlign: TextAlign.center,
-                  style: AppTheme.descriptionStyle(context),
-                ),
-                if (hasActiveFilter) ...[
-                  const SizedBox(height: 18),
-                  OutlinedButton.icon(
-                    onPressed: _resetFilters,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppTheme.textPrimary(context),
-                      side: BorderSide(color: AppTheme.goldAccent(context)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 10,
-                      ),
-                    ),
-                    icon: const Icon(Icons.filter_alt_off_outlined, size: 17),
-                    label: Text(
-                      _isGerman ? 'Filter zurücksetzen' : 'Reset Filters',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+        child: AppEmptyState(
+          icon: Icons.search_off_rounded,
+          title: _isGerman ? 'Keine Produkte gefunden' : 'No products found',
+          message: _isGerman
+              ? 'Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie.'
+              : 'Try another search term or explore a different category.',
+          actionLabel: hasActiveFilter
+              ? (_isGerman ? 'Filter zurücksetzen' : 'Reset Filters')
+              : null,
+          onAction: hasActiveFilter ? _resetFilters : null,
         ),
       );
     }
@@ -631,37 +564,46 @@ class _ProductsScreenState extends State<ProductsScreen> {
       child: RefreshIndicator(
         onRefresh: () => _load(),
         color: AppTheme.brandGold,
-        child: GridView.builder(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 14,
-            childAspectRatio: 0.62,
-          ),
-          itemCount: _products.length + (_loadingMore ? 2 : 0),
-          itemBuilder: (context, index) {
-            if (index >= _products.length) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16),
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppTheme.brandGold,
-                  ),
-                ),
-              );
-            }
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.maxWidth - 32;
 
-            final product = _products[index];
+            return GridView.builder(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
 
-            return CompactProductCard(
-              product: product,
-              user: widget.user,
-              onFavouriteChanged: (value) {
-                product['is_favourite'] = value;
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 1,
+                crossAxisSpacing: 0,
+                mainAxisSpacing: 18,
+                mainAxisExtent: availableWidth / 1.56 + 105,
+              ),
+
+              itemCount: _products.length + (_loadingMore ? 2 : 0),
+
+              itemBuilder: (context, index) {
+                if (index >= _products.length) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppTheme.brandGold,
+                      ),
+                    ),
+                  );
+                }
+
+                final product = _products[index];
+
+                return CompactProductCard(
+                  product: product,
+                  user: widget.user,
+                  onFavouriteChanged: (value) {
+                    product['is_favourite'] = value;
+                  },
+                );
               },
             );
           },
@@ -673,6 +615,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         user: widget.user,
         title: _isGerman ? 'Produkte' : 'Products',

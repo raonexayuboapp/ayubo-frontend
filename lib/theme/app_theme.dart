@@ -35,9 +35,16 @@ class AppTheme {
   static const Color textSecondaryDark = Color(0xFF98ACA0);
   static const Color borderDark = Color(0xFF24382B);
 
+  // Shared customer-page canvas, established by the Family screen.
+  static const Color customerBackgroundLight = Color(0xFFF7F4EC);
+  static const Color customerBackgroundDark = Color(0xFF101812);
+
   // --- Helper Getters / Design Tokens ---
   static bool isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
+
+  static Color customerBackground(BuildContext context) =>
+      isDark(context) ? customerBackgroundDark : customerBackgroundLight;
 
   static Color cardColor(BuildContext context) =>
       isDark(context) ? surfaceDark : surfaceLight;

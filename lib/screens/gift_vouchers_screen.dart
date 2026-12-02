@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../widgets/app_bottom_bar.dart';
@@ -85,9 +86,6 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
 
   Color get _surface => _isDark ? const Color(0xFF1B2520) : Colors.white;
 
-  Color get _pageBackground =>
-      _isDark ? const Color(0xFF101813) : const Color(0xFFF7F6F1);
-
   Color get _primaryText => _isDark ? const Color(0xFFF0F0E9) : _ink;
 
   Color get _secondaryText => AppTheme.textSecondary(context);
@@ -156,9 +154,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
       });
 
       if (_voucherAmounts.isNotEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     } catch (_) {
       if (!mounted) return;
@@ -262,23 +258,22 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
 
       final balance = (claimed['balance_cents'] as num?)?.toInt() ?? 0;
 
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              isDe
-                  ? 'Gutschein eingelöst! Wallet-Guthaben: ${formatCents(balance)}.'
-                  : 'Voucher claimed! Wallet balance: ${formatCents(balance)}.',
-            ),
-            backgroundColor: const Color(0xFF293D32),
-            behavior: SnackBarBehavior.floating,
+      SnackbarService.show(
+        SnackBar(
+          content: Text(
+            isDe
+                ? 'Gutschein eingelöst! Wallet-Guthaben: ${formatCents(balance)}.'
+                : 'Voucher claimed! Wallet balance: ${formatCents(balance)}.',
           ),
-        );
+          backgroundColor: const Color(0xFF293D32),
+          behavior: SnackBarBehavior.floating,
+        ),
+        context: context,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      SnackbarService.show(
         SnackBar(
           content: Text(
             e.fieldErrors.isNotEmpty
@@ -287,11 +282,12 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
           ),
           behavior: SnackBarBehavior.floating,
         ),
+        context: context,
       );
     } catch (_) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
+      SnackbarService.show(
         SnackBar(
           content: Text(
             isDe
@@ -300,6 +296,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
           ),
           behavior: SnackBarBehavior.floating,
         ),
+        context: context,
       );
     }
   }
@@ -319,13 +316,10 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
         amount['name'] as String? ?? (l10n?.giftVoucher ?? 'Gift voucher');
 
     if (variantId == null || priceCents == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n?.voucherUnavailable ??
-                'Voucher denomination is currently unavailable.',
-          ),
-        ),
+      SnackbarService.showMessage(
+        l10n?.voucherUnavailable ??
+            'Voucher denomination is currently unavailable.',
+        context: context,
       );
       return;
     }
@@ -358,49 +352,45 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
       );
     } on ApiException catch (e) {
       if (mounted && e.statusCode != 401) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              e.fieldErrors.isNotEmpty
-                  ? e.fieldErrors.values.join('\n')
-                  : e.message,
-            ),
-          ),
+        SnackbarService.showMessage(
+          e.fieldErrors.isNotEmpty
+              ? e.fieldErrors.values.join('\n')
+              : e.message,
+          context: context,
         );
       }
     }
   }
 
   void _showCartSnack(String text, String actionLabel, VoidCallback onAction) {
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 4),
-          backgroundColor: const Color(0xFF293D32),
-          behavior: SnackBarBehavior.floating,
-          content: Row(
-            children: [
-              Expanded(
-                child: Text(text, style: const TextStyle(color: Colors.white)),
-              ),
-              TextButton(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                  onAction();
-                },
-                child: Text(
-                  actionLabel,
-                  style: const TextStyle(
-                    color: _goldLight,
-                    fontWeight: FontWeight.bold,
-                  ),
+    SnackbarService.show(
+      SnackBar(
+        duration: const Duration(seconds: 4),
+        backgroundColor: const Color(0xFF293D32),
+        behavior: SnackBarBehavior.floating,
+        content: Row(
+          children: [
+            Expanded(
+              child: Text(text, style: const TextStyle(color: Colors.white)),
+            ),
+            TextButton(
+              onPressed: () {
+                SnackbarService.dismissAll(context: context);
+                onAction();
+              },
+              child: Text(
+                actionLabel,
+                style: const TextStyle(
+                  color: _goldLight,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
+      ),
+      context: context,
+    );
   }
 
   void _showBuyVoucherSheet(VoucherAmountData amount) {
@@ -465,166 +455,215 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
   // HERO
   // ---------------------------------------------------------------------------
 
+  // ---------------------------------------------------------------------------
+  // RESPONSIVE HERO
+  // ---------------------------------------------------------------------------
+
   Widget _buildHeroSection(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 23),
-      height: 250,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(23),
-        image: const DecorationImage(
-          image: AssetImage('assets/images/harmonie_set_for_her.webp'),
-          fit: BoxFit.cover,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.13),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = MediaQuery.sizeOf(context).width;
+
+        final isNarrow = screenWidth < 380;
+        final isVeryNarrow = screenWidth < 340;
+
+        final horizontalPadding = isNarrow ? 17.0 : 22.0;
+        final titleSize = isVeryNarrow ? 21.0 : (isNarrow ? 22.0 : 23.0);
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(16, 14, 16, 23),
+          constraints: const BoxConstraints(minHeight: 250),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(23),
+            image: const DecorationImage(
+              image: AssetImage('assets/images/harmonie_set_for_her.webp'),
+              fit: BoxFit.cover,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.13),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    const Color(0xFF17251E).withValues(alpha: 0.76),
-                    const Color(0xFF17251E).withValues(alpha: 0.58),
-                    const Color(0xFF17251E).withValues(alpha: 0.12),
-                  ],
-                  stops: const [0, 0.67, 1],
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [
+                        const Color(0xFF17251E).withValues(alpha: 0.76),
+                        const Color(0xFF17251E).withValues(alpha: 0.58),
+                        const Color(0xFF17251E).withValues(alpha: 0.12),
+                      ],
+                      stops: const [0, 0.67, 1],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Positioned(
-            right: -35,
-            bottom: -45,
-            child: Container(
-              width: 165,
-              height: 165,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _goldLight.withValues(alpha: 0.23),
-                  width: 1,
+
+              Positioned(
+                right: -35,
+                bottom: -45,
+                child: Container(
+                  width: 165,
+                  height: 165,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: _goldLight.withValues(alpha: 0.23),
+                      width: 1,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 21),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return SizedBox(
-                  width: constraints.maxWidth * 0.78,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _gold.withValues(alpha: 0.19),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(
-                            color: _goldLight.withValues(alpha: 0.6),
+
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: horizontalPadding,
+                  vertical: 25,
+                ),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: isVeryNarrow ? 0.94 : 0.88,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Category label
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.card_giftcard_rounded,
-                              color: _goldLight,
-                              size: 14,
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              (l10n?.giftVouchers ?? 'GIFT VOUCHERS')
-                                  .toUpperCase(),
-                              style: const TextStyle(
-                                color: _goldLight,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 15),
-                      Text(
-                        l10n?.giftVoucherHeroTitle ??
-                            'A Thoughtful Gift for Every Occasion',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 23,
-                          height: 1.17,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.65,
-                        ),
-                      ),
-                      const SizedBox(height: 9),
-                      Text(
-                        l10n?.giftVoucherHeroBody ??
-                            'Let your loved ones discover the joy of natural wellness.',
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 17),
-                      SizedBox(
-                        height: 39,
-                        child: ElevatedButton(
-                          onPressed: _scrollToVouchers,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _goldLight,
-                            foregroundColor: const Color(0xFF29332E),
-                            elevation: 0,
-                            padding: const EdgeInsets.symmetric(horizontal: 15),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
+                          decoration: BoxDecoration(
+                            color: _gold.withValues(alpha: 0.19),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: _goldLight.withValues(alpha: 0.6),
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                l10n?.exploreGiftVouchers ?? 'Explore Vouchers',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                              const Icon(
+                                Icons.card_giftcard_rounded,
+                                color: _goldLight,
+                                size: 14,
                               ),
                               const SizedBox(width: 7),
-                              const Icon(Icons.arrow_forward_rounded, size: 15),
+                              Flexible(
+                                child: Text(
+                                  (l10n?.giftVouchers ?? 'GIFT VOUCHERS')
+                                      .toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _goldLight,
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.5,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                    ],
+
+                        const SizedBox(height: 17),
+
+                        // Hero heading
+                        Text(
+                          l10n?.giftVoucherHeroTitle ??
+                              'A Thoughtful Gift for Every Occasion',
+                          softWrap: true,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: titleSize,
+                            height: 1.17,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.65,
+                          ),
+                        ),
+
+                        const SizedBox(height: 11),
+
+                        // Description
+                        Text(
+                          l10n?.giftVoucherHeroBody ??
+                              'Let your loved ones discover the joy of natural wellness.',
+                          softWrap: true,
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: isNarrow ? 11.5 : 12,
+                            height: 1.5,
+                          ),
+                        ),
+
+                        const SizedBox(height: 19),
+
+                        // Responsive CTA button
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: double.infinity,
+                            minHeight: 43,
+                          ),
+                          child: ElevatedButton(
+                            onPressed: _scrollToVouchers,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _goldLight,
+                              foregroundColor: const Color(0xFF29332E),
+                              elevation: 0,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isNarrow ? 12 : 15,
+                                vertical: 11,
+                              ),
+                              minimumSize: const Size(0, 43),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    l10n?.exploreGiftVouchers ??
+                                        'Explore Vouchers',
+                                    maxLines: 2,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: isNarrow ? 10.5 : 11.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                                const Icon(
+                                  Icons.arrow_forward_rounded,
+                                  size: 15,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -738,7 +777,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 29),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -805,7 +844,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
 
     return Padding(
       key: _vouchersSectionKey,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1136,7 +1175,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 29),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1243,7 +1282,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 29),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1317,7 +1356,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 30),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(22),
@@ -1456,7 +1495,7 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
     }
 
     return Scaffold(
-      backgroundColor: _pageBackground,
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.giftVouchers ?? 'Gift Vouchers',
         subtitle:

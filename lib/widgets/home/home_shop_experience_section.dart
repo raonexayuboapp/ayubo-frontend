@@ -60,7 +60,7 @@ class HomeShopExperienceSection extends StatelessWidget {
     final isDark = AppTheme.isDark(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Container(
         decoration: AppTheme.cardDecoration(context, radius: 20),
         clipBehavior: Clip.antiAlias,
@@ -165,6 +165,33 @@ class HomeShopExperienceSection extends StatelessWidget {
                     l10n?.experienceAyuboSubtitle ??
                         'Visit our physical store to experience pure Ceylon organic spices, wellness teas, and Ayurvedic traditions in person.',
                     style: AppTheme.descriptionStyle(context),
+                  ),
+                  const SizedBox(height: 14),
+
+                  const SizedBox(height: 12),
+
+                  // Shop Address
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.location_on_outlined,
+                        size: 18,
+                        color: AppTheme.primaryGreen,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          'August-Bebel-Straße 55, Waldbüttelbrunn',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary(context),
+                            height: 1.4,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
 

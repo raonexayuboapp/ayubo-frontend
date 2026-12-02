@@ -16,7 +16,7 @@ class HomePromoBanner extends StatelessWidget {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: InkWell(
         onTap: () {
           Navigator.push(

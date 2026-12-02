@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/localized_content.dart';
 import '../utils/money.dart';
 import 'admin_product_form_screen.dart';
@@ -243,13 +244,10 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
             ),
             onTap: () {
               if (p['product_type'] == 'membership') {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      l10n?.adminMembershipsManagedUnder ??
-                          'Memberships are managed under Admin > Membership plans.',
-                    ),
-                  ),
+                SnackbarService.showMessage(
+                  l10n?.adminMembershipsManagedUnder ??
+                      'Memberships are managed under Admin > Membership plans.',
+                  context: context,
                 );
                 return;
               }

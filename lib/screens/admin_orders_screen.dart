@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
 import '../widgets/order_status_chip.dart';
@@ -96,9 +97,7 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
         }
       });
       if (!reset) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }

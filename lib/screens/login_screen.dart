@@ -99,6 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final canPop = Navigator.canPop(context);
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       extendBodyBehindAppBar: true,
       appBar: canPop
           ? AppBar(
