@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/localized_content.dart';
 
 typedef UserData = Map<String, dynamic>;
@@ -254,17 +255,14 @@ class _AdminUserDetailsScreenState extends State<AdminUserDetailsScreen> {
         _ => 'Membership updated successfully.',
       };
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(successMessage)));
+      SnackbarService.showMessage(successMessage, context: context);
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not $action membership: $e'),
-          backgroundColor: Colors.red.shade700,
-        ),
+      SnackbarService.showMessage(
+        'Could not $action membership: $e',
+        context: context,
+        backgroundColor: Colors.red.shade700,
       );
     } finally {
       if (mounted) {
@@ -309,17 +307,14 @@ class _AdminUserDetailsScreenState extends State<AdminUserDetailsScreen> {
         message = 'Account updated successfully.';
       }
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
+      SnackbarService.showMessage(message, context: context);
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not update account: $e'),
-          backgroundColor: Colors.red.shade700,
-        ),
+      SnackbarService.showMessage(
+        'Could not update account: $e',
+        context: context,
+        backgroundColor: Colors.red.shade700,
       );
     } finally {
       if (mounted) {
@@ -336,12 +331,9 @@ class _AdminUserDetailsScreenState extends State<AdminUserDetailsScreen> {
     // Do not offer activation for an unverified email.
     // Backend verification rules must remain enforced.
     if (enable && !_emailVerified) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'This account cannot be enabled until the email address is verified.',
-          ),
-        ),
+      SnackbarService.showMessage(
+        'This account cannot be enabled until the email address is verified.',
+        context: context,
       );
       return;
     }

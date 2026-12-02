@@ -6,16 +6,18 @@ import '../theme/app_theme.dart';
 class AppEmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String message;
+  final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
   final EdgeInsetsGeometry padding;
+  final ScrollPhysics? physics;
 
   const AppEmptyState({
     super.key,
     required this.icon,
     required this.title,
-    required this.message,
+    this.message,
+    this.physics,
     this.actionLabel,
     this.onAction,
     this.padding = const EdgeInsets.all(28.0),
@@ -23,60 +25,75 @@ class AppEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: padding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: AppTheme.primaryGreen.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 42, color: AppTheme.brandGoldDark),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppTheme.sectionHeadingStyle(context),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: AppTheme.descriptionStyle(context),
-            ),
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: onAction,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primaryGreen,
-                  foregroundColor: AppTheme.brandGold,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  elevation: 0,
+    final theme = Theme.of(context);
+    return CustomScrollView(
+      primary: false,
+      physics: physics,
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: padding,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppTheme.cardSubtleColor(context),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppTheme.borderColor(context),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Icon(
+                          icon,
+                          size: 34,
+                          color: AppTheme.goldAccent(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.sectionHeadingStyle(context),
+                    ),
+                    if (message != null && message!.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        message!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (actionLabel != null && onAction != null) ...[
+                      const SizedBox(height: 20),
+                      FilledButton(
+                        onPressed: onAction,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 22,
+                            vertical: 12,
+                          ),
+                        ),
+                        child: Text(actionLabel!, textAlign: TextAlign.center),
+                      ),
+                    ],
+                  ],
                 ),
-                child: Text(
-                  actionLabel!,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
               ),
-            ],
-          ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

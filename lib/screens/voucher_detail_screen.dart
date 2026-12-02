@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
 import '../widgets/voucher_state_chip.dart';
@@ -45,9 +48,7 @@ class _VoucherDetailScreenState extends State<VoucherDetailScreen> {
         if (_voucher == null) _error = e.message;
       });
       if (_voucher != null) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -133,9 +134,7 @@ class _VoucherDetailScreenState extends State<VoucherDetailScreen> {
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: code));
                 if (mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(const SnackBar(content: Text('Code copied.')));
+                  SnackbarService.showMessage('Code copied.', context: context);
                 }
               },
               icon: const Icon(Icons.copy, size: 18),
@@ -266,7 +265,11 @@ class _VoucherDetailScreenState extends State<VoucherDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Voucher')),
+      backgroundColor: AppTheme.customerBackground(context),
+      appBar: AppBar(
+        backgroundColor: AppTheme.customerBackground(context),
+        title: const Text('Voucher'),
+      ),
       body: _body(),
     );
   }

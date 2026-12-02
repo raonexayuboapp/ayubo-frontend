@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/navigation.dart';
 import '../utils/validators.dart';
@@ -72,9 +73,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         passwordConfirmation: _confirm.text,
       );
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
       goTo(context, const LoginScreen());
-      messenger.showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('Password updated. Please log in.'),
           backgroundColor: AppTheme.primaryGreen,
@@ -95,11 +95,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       await ApiService.instance.forgotPassword(widget.email);
       if (!mounted) return;
       _startCooldown();
-      ScaffoldMessenger.of(context).showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('If the account exists, a new code was sent.'),
           backgroundColor: AppTheme.primaryGreen,
         ),
+        context: context,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -113,6 +114,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: const AppHeader(
         title: 'Reset Password',
         subtitle: 'Enter New Password',

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
@@ -90,7 +92,7 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
   String _text(String en, String de) => _isDe ? de : en;
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    SnackbarService.showMessage(text, context: context);
   }
 
   String? get _membershipStatus {
@@ -235,27 +237,27 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
 
       CartState.instance.refresh();
 
-      ScaffoldMessenger.of(context)
-        ..clearSnackBars()
-        ..showSnackBar(
-          SnackBar(
-            content: Text(
-              _text(
-                '"${_plan['name']}" added to your cart.',
-                '"${_plan['name']}" wurde Ihrem Warenkorb hinzugefügt.',
-              ),
-            ),
-            action: SnackBarAction(
-              label: _text('View cart', 'Warenkorb ansehen'),
-              textColor: Theme.of(context).colorScheme.secondary,
-              onPressed: () {
-                if (mounted) {
-                  AppBottomBar.open(context, 4, widget.user);
-                }
-              },
+      SnackbarService.show(
+        SnackBar(
+          content: Text(
+            _text(
+              '"${_plan['name']}" added to your cart.',
+              '"${_plan['name']}" wurde Ihrem Warenkorb hinzugefügt.',
             ),
           ),
-        );
+          action: SnackBarAction(
+            label: _text('View cart', 'Warenkorb ansehen'),
+            textColor: Theme.of(context).colorScheme.secondary,
+            onPressed: () {
+              if (mounted) {
+                SnackbarService.dismissAll(context: context);
+                AppBottomBar.open(context, 4, widget.user);
+              }
+            },
+          ),
+        ),
+        context: context,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -313,6 +315,7 @@ class _MembershipPlanScreenState extends State<MembershipPlanScreen> {
         : _membershipStatusDescription();
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: planName,
         subtitle: _text('Membership Tier', 'Mitgliedschaftsstufe'),

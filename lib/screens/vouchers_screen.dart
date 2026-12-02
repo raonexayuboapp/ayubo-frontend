@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_empty_state.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
 import '../widgets/app_header.dart';
@@ -62,9 +64,7 @@ class _VouchersScreenState extends State<VouchersScreen> {
         }
       });
       if (!reset) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -105,26 +105,20 @@ class _VouchersScreenState extends State<VouchersScreen> {
     try {
       final result = await ApiService.instance.claimVoucher(r['code']!);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isDe
-                ? 'Gutschein hinzugefügt. Guthaben: ${formatCents((result['balance_cents'] as num).toInt(), locale)}.'
-                : 'Voucher added. Balance ${formatCents((result['balance_cents'] as num).toInt(), locale)}.',
-          ),
-        ),
+      SnackbarService.showMessage(
+        isDe
+            ? 'Gutschein hinzugefügt. Guthaben: ${formatCents((result['balance_cents'] as num).toInt(), locale)}.'
+            : 'Voucher added. Balance ${formatCents((result['balance_cents'] as num).toInt(), locale)}.',
+        context: context,
       );
       _load(reset: true);
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.fieldErrors.isNotEmpty
-                ? e.fieldErrors.values.join('\n')
-                : e.message,
-          ),
-        ),
+      SnackbarService.showMessage(
+        e.fieldErrors.isNotEmpty
+            ? e.fieldErrors.values.join('\n')
+            : e.message,
+        context: context,
       );
     }
   }
@@ -198,32 +192,23 @@ class _VouchersScreenState extends State<VouchersScreen> {
     if (_loading && _items.isEmpty) {
       body = const Center(child: CircularProgressIndicator());
     } else if (_error != null) {
-      body = Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!),
-            TextButton(
-              onPressed: () => _load(reset: true),
-              child: Text(l10n?.retry ?? 'Retry'),
-            ),
-          ],
-        ),
+      body = AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: _isDe ? 'Gutscheine nicht verfügbar' : 'Vouchers unavailable',
+        message: _error,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: () => _load(reset: true),
       );
     } else if (_items.isEmpty) {
       body = RefreshIndicator(
         onRefresh: () => _load(reset: true),
-        child: ListView(
-          children: [
-            const SizedBox(height: 160),
-            Center(
-              child: Text(
-                l10n?.noVouchersYet ??
-                    'You have no vouchers yet.\nGift vouchers you buy and your membership credit appear here.',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ],
+        child: AppEmptyState(
+          icon: Icons.card_giftcard_outlined,
+          title: _isDe ? 'Noch keine Gutscheine' : 'No vouchers yet',
+          message: _isDe
+              ? 'Hier erscheinen Ihre gekauften Geschenkgutscheine und Ihr Mitgliedsguthaben.'
+              : 'Gift vouchers you buy and your membership credit appear here.',
+          physics: const AlwaysScrollableScrollPhysics(),
         ),
       );
     } else {
@@ -254,6 +239,7 @@ class _VouchersScreenState extends State<VouchersScreen> {
     final isDe = _isDe;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.myVouchers ?? 'My Vouchers & Credit',
         subtitle:

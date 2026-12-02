@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import 'product_image.dart';
 
 typedef ProductImageData = Map<String, dynamic>;
@@ -38,7 +39,7 @@ class _ImageManagerState extends State<ImageManager> {
   bool _busy = false;
 
   void _snack(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      SnackbarService.showMessage(text, context: context);
 
   Future<void> _add() async {
     if (_busy || !widget.enabled) return;

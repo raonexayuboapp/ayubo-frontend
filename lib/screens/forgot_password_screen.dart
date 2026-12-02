@@ -61,6 +61,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: const AppHeader(
         title: 'Forgot Password',
         subtitle: 'Account Recovery',

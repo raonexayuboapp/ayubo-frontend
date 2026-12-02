@@ -89,10 +89,10 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
     } else if (canPop) {
       leadingOrTitle = Row(
         children: [
-          InkWell(
-            onTap: onBack ?? () => Navigator.maybePop(context),
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: onBack ?? () => Navigator.maybePop(context),
+            icon: Container(
               width: 36,
               height: 36,
               decoration: BoxDecoration(
@@ -109,8 +109,9 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
                 color: AppTheme.textPrimary(context),
               ),
             ),
+            padding: EdgeInsets.zero,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 6),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -200,7 +201,9 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
       titleSpacing: 16,
       elevation: 0,
       scrolledUnderElevation: 0,
-      backgroundColor: isDark ? AppTheme.bgDark : AppTheme.bgLight,
+      backgroundColor:
+          Scaffold.maybeOf(context)?.widget.backgroundColor ??
+          Theme.of(context).appBarTheme.backgroundColor,
       shape: Border(
         bottom: BorderSide(
           color: AppTheme.borderColor(context).withValues(alpha: 0.6),

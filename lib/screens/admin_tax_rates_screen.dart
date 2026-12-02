@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/localized_content.dart';
 import '../utils/money.dart';
 
@@ -70,9 +71,7 @@ class _AdminTaxRatesScreenState extends State<AdminTaxRatesScreen> {
       _load();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(e.message)));
+      SnackbarService.showMessage(e.message, context: context);
     }
   }
 

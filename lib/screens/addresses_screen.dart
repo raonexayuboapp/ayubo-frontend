@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_empty_state.dart';
 import '../utils/countries.dart';
 import '../widgets/app_header.dart';
 import 'address_form_screen.dart';
@@ -36,8 +38,9 @@ class _AddressesScreenState extends State<AddressesScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    SnackbarService.show(
       SnackBar(content: Text(text), backgroundColor: AppTheme.primaryGreen),
+      context: context,
     );
   }
 
@@ -272,7 +275,8 @@ class _AddressesScreenState extends State<AddressesScreen> {
   }
 
   Widget _body() {
-    final scheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
+    final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     if (_loading && _items.isEmpty) {
       return const Center(
@@ -283,17 +287,12 @@ class _AddressesScreenState extends State<AddressesScreen> {
     }
 
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.error_outline_rounded, size: 48, color: scheme.error),
-            const SizedBox(height: 12),
-            Text(_error!, style: TextStyle(color: scheme.onSurface)),
-            const SizedBox(height: 16),
-            ElevatedButton(onPressed: _load, child: const Text('Retry')),
-          ],
-        ),
+      return AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: isDe ? 'Adressen nicht verfügbar' : 'Addresses unavailable',
+        message: _error,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: _load,
       );
     }
 
@@ -301,42 +300,13 @@ class _AddressesScreenState extends State<AddressesScreen> {
       return RefreshIndicator(
         onRefresh: _load,
         color: AppTheme.brandGold,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          children: [
-            const SizedBox(height: 120),
-            Center(
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppTheme.brandGold.withValues(alpha: 0.1),
-                ),
-                child: const Icon(
-                  Icons.location_off_outlined,
-                  size: 64,
-                  color: AppTheme.brandGoldDark,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'No Saved Addresses',
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Add a delivery address to complete your organic purchases faster.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: scheme.onSurface.withValues(alpha: 0.65),
-                fontSize: 14,
-              ),
-            ),
-          ],
+        child: AppEmptyState(
+          icon: Icons.location_off_outlined,
+          title: isDe ? 'Keine gespeicherten Adressen' : 'No saved addresses',
+          message: isDe
+              ? 'Fügen Sie eine Lieferadresse hinzu, um schneller zu bestellen.'
+              : 'Add a shipping address to check out faster.',
+          physics: const AlwaysScrollableScrollPhysics(),
         ),
       );
     }
@@ -357,6 +327,7 @@ class _AddressesScreenState extends State<AddressesScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.savedAddresses ?? 'Shipping addresses',
         showBackButton: true,

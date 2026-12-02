@@ -39,83 +39,101 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
     final isDark = AppTheme.isDark(context);
     final hint = l10n?.searchWellness ?? 'Search products, wellness...';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      child: Container(
-        height: 48,
-        decoration: BoxDecoration(
-          color: AppTheme.cardColor(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.borderColor(context), width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.03),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            AppTheme.emeraldDark,
+            AppTheme.emeraldDark,
+            Colors.transparent,
+            Colors.transparent,
           ],
+          stops: [0, 0.42, 0.42, 1],
         ),
-        child: Row(
-          children: [
-            const SizedBox(width: 14),
-            Icon(
-              Icons.search_rounded,
-              size: 22,
-              color: isDark ? AppTheme.leafGreen : AppTheme.primaryGreen,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppTheme.cardColor(context)
+                : AppTheme.customerBackgroundLight,
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: AppTheme.goldAccent(context).withValues(alpha: 0.36),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                textInputAction: TextInputAction.search,
-                onSubmitted: _submitSearch,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: AppTheme.textPrimary(context),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.emeraldDark.withValues(
+                  alpha: isDark ? 0.3 : 0.19,
                 ),
-                decoration: InputDecoration(
-                  hintText: hint,
-                  hintStyle: TextStyle(
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.search_rounded,
+                size: 24,
+                color: AppTheme.primaryAction(context),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _controller,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: _submitSearch,
+                  style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.normal,
-                    color: AppTheme.textSecondary(
-                      context,
-                    ).withValues(alpha: 0.75),
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.textPrimary(context),
                   ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
+                  decoration: InputDecoration(
+                    hintText: hint,
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      color: AppTheme.textSecondary(context),
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
                 ),
               ),
-            ),
-            if (_controller.text.isNotEmpty)
-              IconButton(
-                icon: const Icon(Icons.close_rounded, size: 18),
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                onPressed: () {
-                  setState(() => _controller.clear());
-                },
-              ),
-            InkWell(
-              onTap: () => _submitSearch(_controller.text),
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                margin: const EdgeInsets.only(right: 6),
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.brandGold.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
+              if (_controller.text.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    setState(() => _controller.clear());
+                  },
                 ),
-                child: const Icon(
-                  Icons.tune_rounded,
-                  size: 18,
-                  color: AppTheme.brandGoldDark,
+              Material(
+                color: AppTheme.emeraldDark,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _submitSearch(_controller.text),
+                  customBorder: const CircleBorder(),
+                  child: const SizedBox.square(
+                    dimension: 46,
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 21,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

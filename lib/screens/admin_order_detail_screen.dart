@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/address_text.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
@@ -87,7 +88,7 @@ class _AdminOrderDetailScreenState extends State<AdminOrderDetailScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    SnackbarService.showMessage(text, context: context);
   }
 
   String _msg(ApiException e) =>

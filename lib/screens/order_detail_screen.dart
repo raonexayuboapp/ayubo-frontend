@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/address_text.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
@@ -52,7 +54,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   }
 
   void _snack(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      SnackbarService.showMessage(text, context: context);
 
   Future<void> _load() async {
     setState(() {
@@ -797,6 +799,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: widget.number != null
             ? 'Order #${widget.number}'

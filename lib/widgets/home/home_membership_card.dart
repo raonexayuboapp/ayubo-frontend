@@ -18,6 +18,42 @@ class HomeMembershipCard extends StatelessWidget {
       membership != null &&
       membership!['status'] == 'active';
 
+  String _localizedPlanName({
+    required Map<String, dynamic>? membership,
+    required Map<String, dynamic>? plan,
+    required bool isDe,
+    required String fallback,
+  }) {
+    final languageKeys = isDe
+        ? ['name_de', 'name_de_DE', 'nameDe', 'name_en', 'name']
+        : ['name_en', 'name_en_US', 'nameEn', 'name_de', 'name'];
+
+    for (final key in languageKeys) {
+      final value = plan?[key] ?? membership?[key];
+
+      if (value is String && value.trim().isNotEmpty) {
+        return value.trim();
+      }
+    }
+
+    return fallback;
+  }
+
+  String _localizedStatus(String? status, bool isDe) {
+    switch (status) {
+      case 'active':
+        return isDe ? 'AKTIV' : 'ACTIVE';
+      case 'expired':
+        return isDe ? 'ABGELAUFEN' : 'EXPIRED';
+      case 'inactive':
+        return isDe ? 'INAKTIV' : 'INACTIVE';
+      case 'cancelled':
+        return isDe ? 'GEKÜNDIGT' : 'CANCELLED';
+      default:
+        return isDe ? 'MITGLIEDSCHAFT' : 'MEMBERSHIP';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = AppTheme.isDark(context);
@@ -25,14 +61,48 @@ class HomeMembershipCard extends StatelessWidget {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     final status = membership?['status'] as String?;
+
     final isExpired =
         status == 'expired' || status == 'inactive' || status == 'cancelled';
+
     final plan = membership?['plan'] as Map<String, dynamic>?;
-    final planName =
-        (membership?['plan_name'] as String?) ??
-        (plan?['name'] as String?) ??
-        (l10n?.activeMember ?? 'Active Member');
+
+    final planName = _localizedPlanName(
+      membership: membership,
+      plan: plan,
+      isDe: isDe,
+      fallback: l10n?.activeMember ?? 'Active Member',
+    );
+
     final creditCents = (membership?['credit_cents'] as num?)?.toInt();
+
+    final statusLabel = _localizedStatus(status, isDe);
+
+    final title = _isMember
+        ? planName
+        : (isExpired ? planName : (l10n?.familyTitle ?? 'Ayubo Family'));
+
+    final description = _isMember
+        ? (creditCents != null && creditCents > 0
+              ? '${l10n?.availableCredit ?? (isDe ? 'Verfügbares Guthaben' : 'Available Credit')}: ${formatCents(creditCents)}'
+              : (l10n?.memberPrivileges ??
+                    (isDe
+                        ? 'Exklusive Mitgliedervorteile'
+                        : 'Exclusive member privileges')))
+        : (isExpired
+              ? (isDe
+                    ? 'Erneuern Sie Ihre Mitgliedschaft für alle Vorteile'
+                    : 'Renew your membership to restore benefits')
+              : (l10n?.membershipPromoDesc ??
+                    (isDe
+                        ? '100 % Guthaben zurück und exklusive Mitgliederrabatte'
+                        : '100% credit back & exclusive member savings')));
+
+    final actionLabel = _isMember
+        ? (l10n?.viewDetails ?? (isDe ? 'Details' : 'View'))
+        : (isExpired
+              ? (isDe ? 'Erneuern' : 'Renew')
+              : (l10n?.exploreMembership ?? (isDe ? 'Entdecken' : 'Explore')));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -68,7 +138,6 @@ class HomeMembershipCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              // Crest / Icon
               Container(
                 width: 44,
                 height: 44,
@@ -88,9 +157,9 @@ class HomeMembershipCard extends StatelessWidget {
                   size: 24,
                 ),
               ),
+
               const SizedBox(width: 14),
 
-              // Title & Benefit Text
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,11 +169,7 @@ class HomeMembershipCard extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            _isMember
-                                ? planName
-                                : (isExpired
-                                      ? planName
-                                      : (l10n?.familyTitle ?? 'Ayubo Family')),
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -115,6 +180,7 @@ class HomeMembershipCard extends StatelessWidget {
                             ),
                           ),
                         ),
+
                         if (_isMember) ...[
                           const SizedBox(width: 6),
                           Container(
@@ -154,7 +220,7 @@ class HomeMembershipCard extends StatelessWidget {
                               ),
                             ),
                             child: Text(
-                              status?.toUpperCase() ?? 'EXPIRED',
+                              statusLabel,
                               style: TextStyle(
                                 color: Colors.amber.shade800,
                                 fontSize: 9,
@@ -165,19 +231,11 @@ class HomeMembershipCard extends StatelessWidget {
                         ],
                       ],
                     ),
+
                     const SizedBox(height: 3),
+
                     Text(
-                      _isMember
-                          ? (creditCents != null && creditCents > 0
-                                ? '${l10n?.availableCredit ?? 'Credit'}: ${formatCents(creditCents)}'
-                                : (l10n?.memberPrivileges ??
-                                      'Active Membership Privileges'))
-                          : (isExpired
-                                ? (isDe
-                                      ? 'Erneuern Sie Ihre Mitgliedschaft für alle Vorteile'
-                                      : 'Renew your membership to restore benefits')
-                                : (l10n?.membershipPromoDesc ??
-                                      '100% credit back & exclusive member savings')),
+                      description,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -192,7 +250,6 @@ class HomeMembershipCard extends StatelessWidget {
 
               const SizedBox(width: 10),
 
-              // Action Arrow / Chip
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
@@ -206,11 +263,7 @@ class HomeMembershipCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _isMember
-                          ? (l10n?.viewDetails ?? 'View')
-                          : (isExpired
-                                ? (isDe ? 'Erneuern' : 'Renew')
-                                : (l10n?.exploreMembership ?? 'Explore')),
+                      actionLabel,
                       style: const TextStyle(
                         color: AppTheme.brandGoldDark,
                         fontSize: 11.5,

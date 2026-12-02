@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/navigation.dart';
 import '../widgets/app_header.dart';
 import 'login_screen.dart';
@@ -62,10 +64,6 @@ class _VerifyScreenState extends State<VerifyScreen> {
         code: _code.text.trim(),
       );
       if (!mounted) return;
-      final messenger = ScaffoldMessenger.of(context);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Email verified. Please log in.')),
-      );
       if (widget.returnUserOnSuccess && Navigator.canPop(context)) {
         Navigator.pushReplacement(
           context,
@@ -76,6 +74,9 @@ class _VerifyScreenState extends State<VerifyScreen> {
       } else {
         goTo(context, const LoginScreen());
       }
+      SnackbarService.show(
+        const SnackBar(content: Text('Email verified. Please log in.')),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -90,10 +91,11 @@ class _VerifyScreenState extends State<VerifyScreen> {
       await ApiService.instance.resendVerification(widget.email);
       if (!mounted) return;
       _startCooldown();
-      ScaffoldMessenger.of(context).showSnackBar(
+      SnackbarService.show(
         const SnackBar(
           content: Text('If the account needs it, a new code was sent.'),
         ),
+        context: context,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -104,6 +106,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: const AppHeader(
         title: 'Verify Email',
         subtitle: 'Enter 6-digit verification code',

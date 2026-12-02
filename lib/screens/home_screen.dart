@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_bottom_bar.dart';
-import '../widgets/home/compact_product_card.dart';
+import '../widgets/compact_product_card.dart';
 import '../widgets/home/home_bestsellers_section.dart';
 import '../widgets/home/home_categories_section.dart';
 import '../widgets/home/home_family_promo_section.dart';
@@ -205,9 +207,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
 
       if (_bestSellers.isNotEmpty || _newArrivals.isNotEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(msg)));
+        SnackbarService.showMessage(msg, context: context);
       }
     } catch (_) {
       if (!mounted || currentRequestId != _loadRequestId) return;
@@ -220,9 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
       });
 
       if (_bestSellers.isNotEmpty || _newArrivals.isNotEmpty) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text(msg)));
+        SnackbarService.showMessage(msg, context: context);
       }
     }
   }
@@ -271,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
     required VoidCallback onAction,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -505,61 +503,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildErrorView(String message) {
     final l10n = AppLocalizations.of(context);
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return RefreshIndicator(
-          onRefresh: _loadHomeData,
-          color: AppTheme.brandGold,
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 32,
-                    vertical: 40,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 68,
-                        height: 68,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.primaryGreen.withValues(alpha: 0.12),
-                        ),
-                        child: const Icon(
-                          Icons.wifi_off_rounded,
-                          size: 32,
-                          color: AppTheme.primaryGreen,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        message,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: AppTheme.textPrimary(context),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton.icon(
-                        onPressed: _loadHomeData,
-                        icon: const Icon(Icons.refresh_rounded, size: 18),
-                        label: Text(l10n?.retry ?? 'Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    return RefreshIndicator(
+      onRefresh: _loadHomeData,
+      color: AppTheme.brandGold,
+      child: AppEmptyState(
+        icon: Icons.wifi_off_rounded,
+        title: isDe ? 'Startseite nicht verfügbar' : 'Home unavailable',
+        message: message,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: _loadHomeData,
+        physics: const AlwaysScrollableScrollPhysics(),
+      ),
     );
   }
 
@@ -568,6 +523,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       body:
           _loading &&
               _bestSellers.isEmpty &&

@@ -8,6 +8,7 @@ import 'l10n/app_localizations.dart';
 import 'theme/app_theme.dart';
 import 'providers/app_settings_provider.dart';
 import 'screens/auth_gate.dart';
+import 'services/snackbar_service.dart';
 
 void main() {
   runApp(const ProviderScope(child: MyApp()));
@@ -24,6 +25,8 @@ class MyApp extends ConsumerWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Ayubo Organics',
+      scaffoldMessengerKey: SnackbarService.messengerKey,
+      navigatorObservers: [SnackbarNavigatorObserver()],
 
       // App themes
       themeMode: themeMode,

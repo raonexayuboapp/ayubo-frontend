@@ -310,6 +310,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: const AppHeader(
         title: 'Create Account',
         subtitle: 'Join Ayubo Organics',

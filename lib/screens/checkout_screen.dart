@@ -5,11 +5,14 @@ import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
 import '../services/payment_provider.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/address_text.dart';
 import '../utils/countries.dart';
 import '../utils/money.dart';
 import '../utils/request_key.dart';
 import '../widgets/app_header.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/product_image.dart';
 import 'address_form_screen.dart';
 import 'order_placed_screen.dart';
@@ -56,6 +59,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   List<Map<String, dynamic>> _owned = [];
   final Set<int> _pickedOwned = {};
+  bool _loadingOwned = true;
+  bool _ownedLoadFailed = false;
+  int _ownedRequest = 0;
 
   bool _checkingVoucher = false;
   String? _voucherError;
@@ -126,6 +132,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _items.every((i) => i['type'] == 'physical' || i['type'] == 'service');
 
   bool get _hasVouchers => _vouchers.isNotEmpty || _pickedOwned.isNotEmpty;
+
+  Set<String> get _voucherCodes => {
+    for (final voucher in _vouchers) voucher['code'] as String,
+    for (final voucher in _owned)
+      if (_pickedOwned.contains(voucher['id']) &&
+          voucher['checkout_code'] is String)
+        voucher['checkout_code'] as String,
+  };
+
+  List<int> get _voucherIds {
+    final codeBackedIds = {
+      for (final voucher in _owned)
+        if (voucher['checkout_code'] is String) voucher['id'] as int,
+    };
+    return _pickedOwned.where((id) => !codeBackedIds.contains(id)).toList();
+  }
+
   int get _voucherApplied => _hasVouchers ? _cents('voucher_cents') : 0;
   int get _toPay => _cents('pay_cents');
 
@@ -232,13 +255,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Color get _border => Theme.of(context).colorScheme.outlineVariant;
 
+  Color get _goldOutline => AppTheme.goldAccent(
+    context,
+  ).withValues(alpha: AppTheme.isDark(context) ? 0.46 : 0.42);
+
   Color get _softSurface => Theme.of(context).colorScheme.surfaceContainerLow;
 
   ShapeBorder _cardShape({bool selected = false}) {
     return RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: BorderSide(
-        color: selected ? _primary : _border,
+        color: selected ? _goldOutline.withValues(alpha: 0.9) : _border,
         width: selected ? 1.5 : 0.8,
       ),
     );
@@ -259,7 +286,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   void _snack(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    SnackbarService.showMessage(text, context: context);
   }
 
   Future<void> _load() async {
@@ -288,6 +315,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       });
 
       await _refresh();
+      if (!mounted || request != _loadRequest) return;
+
       _loadOwned();
     } on ApiException catch (e) {
       if (!mounted || request != _loadRequest) return;
@@ -342,20 +371,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? 'membership_credit'
           : (_hasVouchers ? 'gift_voucher' : 'transaction');
 
-      final List<String>? voucherCodes = _vouchers.isNotEmpty
-          ? [for (final v in _vouchers) v['code'] as String]
-          : null;
-
-      final List<int>? voucherIds = _pickedOwned.isNotEmpty
-          ? _pickedOwned.toList()
-          : null;
+      final voucherCodes = _voucherCodes;
+      final voucherIds = _voucherIds;
 
       final preview = await api.checkoutPreview(
         addressId: _shippingAddressId,
         methodId: method,
         paymentSource: paymentSource,
-        voucherCodes: voucherCodes,
-        voucherIds: voucherIds,
+        voucherCodes: voucherCodes.isEmpty ? null : voucherCodes.toList(),
+        voucherIds: voucherIds.isEmpty ? null : voucherIds,
       );
 
       if (!mounted || request != _refreshRequest) return;
@@ -385,26 +409,88 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   }
 
   Future<void> _loadOwned() async {
-    try {
-      final list = await _api.usableVouchers();
+    final request = ++_ownedRequest;
+    final load = _loadRequest;
+    setState(() {
+      _loadingOwned = true;
+      _ownedLoadFailed = false;
+    });
 
-      if (!mounted) return;
+    final available = <int, Map<String, dynamic>>{};
+    bool isCurrent() =>
+        mounted && request == _ownedRequest && load == _loadRequest;
+
+    try {
+      final owned = await _api.usableVouchers();
+      if (!isCurrent()) return;
+      for (final voucher in owned) {
+        available[voucher['id'] as int] = voucher;
+      }
+
+      // The checkout endpoint only returns owned vouchers. The wallet also
+      // includes purchases whose codes the buyer can redeem without claiming.
+      var page = 1;
+      var totalPages = 1;
+      do {
+        final wallet = await _api.listVouchers(page: page);
+        if (!isCurrent()) return;
+        totalPages =
+            ((wallet['meta'] as Map?)?['total_pages'] as num?)?.toInt() ?? 1;
+        final vouchers = (wallet['vouchers'] as List)
+            .cast<Map<String, dynamic>>();
+        for (final voucher in vouchers) {
+          final id = voucher['id'] as int;
+          if (available.containsKey(id) ||
+              voucher['kind'] != 'gift_voucher' ||
+              voucher['state'] != 'active' ||
+              voucher['currency'] != 'EUR' ||
+              _valueCents(voucher['balance_cents']) <= 0) {
+            continue;
+          }
+          final detail = await _api.getVoucher(id);
+          if (!isCurrent()) return;
+          final code = (detail['code'] as String?)?.toUpperCase().replaceAll(
+            RegExp(r'[^A-Z0-9]'),
+            '',
+          );
+          if (detail['state'] == 'active' &&
+              code != null &&
+              code.length == 16) {
+            available[id] = {...detail, 'checkout_code': code}..remove('code');
+          }
+        }
+        page++;
+      } while (page <= totalPages);
+
+      final list = available.values.toList();
 
       setState(() {
         _owned = list;
+        _loadingOwned = false;
         _pickedOwned.removeWhere((id) => !list.any((v) => v['id'] == id));
       });
 
       await _refresh(quote: false);
     } on ApiException {
-      // Typing a voucher code remains available if this request fails.
+      if (!isCurrent()) return;
+      setState(() {
+        if (_owned.isEmpty) _owned = available.values.toList();
+        _loadingOwned = false;
+        _ownedLoadFailed = true;
+      });
     }
   }
 
   void _togglePicked(int id, bool picked) {
     final hadMembership = _useMembership;
 
-    if (picked && _pickedOwned.length + _vouchers.length >= 5) {
+    final voucher = _owned.firstWhere((v) => v['id'] == id);
+    final duplicate = _vouchers.indexWhere(
+      (v) => v['code'] == voucher['checkout_code'],
+    );
+    if (picked &&
+        duplicate < 0 &&
+        _pickedOwned.length + _vouchers.length >= 5) {
       setState(() {
         _voucherError = 'You can use up to 5 vouchers per order.';
       });
@@ -413,6 +499,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     setState(() {
       if (picked) {
+        if (duplicate >= 0) _vouchers.removeAt(duplicate);
         _pickedOwned.add(id);
         _useMembership = false;
         _voucherError = null;
@@ -442,7 +529,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
     if (code.length != 16) {
       problem = 'A voucher code has 16 letters and numbers.';
-    } else if (_vouchers.any((v) => v['code'] == code)) {
+    } else if (_voucherCodes.contains(code)) {
       problem = 'You already added this voucher.';
     } else if (_vouchers.length + _pickedOwned.length >= 5) {
       problem = 'You can use up to 5 vouchers per order.';
@@ -577,52 +664,49 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // ---------- reusable UI ----------
 
-  Widget _heading(String text) {
+  Widget _iconBadge(IconData icon, {bool accent = false}) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        color: accent
+            ? Color.alphaBlend(
+                AppTheme.brandGold.withValues(alpha: 0.13),
+                colors.surface,
+              )
+            : _softSurface,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: accent ? _goldOutline : _border),
+      ),
+      child: Icon(icon, size: 18, color: _primary),
+    );
+  }
+
+  Widget _heading(String text, IconData icon) {
     final theme = Theme.of(context);
 
-    IconData icon;
-    if (text.toLowerCase().contains('order') ||
-        text.toLowerCase().contains('bestellung')) {
-      icon = Icons.shopping_bag_outlined;
-    } else if (text.toLowerCase().contains('delivery') ||
-        text.toLowerCase().contains('shipping') ||
-        text.toLowerCase().contains('liefer')) {
-      icon = Icons.local_shipping_outlined;
-    } else if (text.toLowerCase().contains('payment') ||
-        text.toLowerCase().contains('pay') ||
-        text.toLowerCase().contains('zahlung')) {
-      icon = Icons.account_balance_wallet_outlined;
-    } else if (text.toLowerCase().contains('voucher') ||
-        text.toLowerCase().contains('gutschein')) {
-      icon = Icons.card_giftcard_outlined;
-    } else {
-      icon = Icons.receipt_outlined;
-    }
-
     return Padding(
-      padding: const EdgeInsets.only(top: 25, bottom: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: _primary.withValues(alpha: 0.09),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 19, color: _primary),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Semantics(
+        header: true,
+        child: Row(
+          children: [
+            _iconBadge(icon, accent: true),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Text(
+                text,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.25,
+                  height: 1.2,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -667,33 +751,51 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return Card(
       key: key,
       margin: const EdgeInsets.only(bottom: 9),
-      elevation: selected ? 1 : 0,
+      elevation: 0,
       color: selected
-          ? scheme.primary.withValues(alpha: 0.055)
+          ? Color.alphaBlend(
+              AppTheme.brandGold.withValues(alpha: 0.09),
+              scheme.surface,
+            )
           : scheme.surface,
       shape: _cardShape(selected: selected),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
           child: Row(
             children: [
-              Icon(
-                selected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_unchecked,
-                size: 21,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? scheme.primary : scheme.surface,
+                  border: Border.all(
+                    color: selected ? scheme.primary : scheme.outline,
+                    width: 1.4,
+                  ),
+                ),
+                child: selected
+                    ? Icon(
+                        Icons.check_rounded,
+                        size: 15,
+                        color: scheme.onPrimary,
+                      )
+                    : null,
               ),
               const SizedBox(width: 12),
               Expanded(
+                flex: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     DefaultTextStyle(
                       style: theme.textTheme.bodyMedium!.copyWith(
-                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
                       ),
                       child: title,
                     ),
@@ -702,6 +804,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       DefaultTextStyle(
                         style: theme.textTheme.bodySmall!.copyWith(
                           color: scheme.onSurfaceVariant,
+                          height: 1.4,
                         ),
                         child: subtitle,
                       ),
@@ -709,7 +812,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   ],
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 10), trailing],
+              if (trailing != null) ...[
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: trailing,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -723,6 +834,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final saleColor = theme.colorScheme.primary;
+    final isDe = Localizations.localeOf(context).languageCode == 'de';
 
     return [
       for (final item in _items)
@@ -740,36 +852,23 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             );
             final quantity = _valueCents(item['quantity']);
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: _softSurface,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(
-                  color: theme.colorScheme.outlineVariant.withValues(
-                    alpha: 0.65,
-                  ),
-                ),
-              ),
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 68,
-                    height: 68,
-                    padding: const EdgeInsets.all(3),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.surface,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+                    width: 52,
+                    height: 52,
+                    color: _softSurface,
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       child: ProductImage(url: item['image_url'] as String?),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
+                    flex: 2,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -825,7 +924,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                               borderRadius: BorderRadius.circular(5),
                             ),
                             child: Text(
-                              'PRODUCT DISCOUNT',
+                              isDe ? 'Produktrabatt' : 'Product discount',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: saleColor,
                                 fontWeight: FontWeight.w700,
@@ -838,36 +937,38 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (item['issue'] == null) ...[
-                        Text(
-                          formatCents(lineTotal),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (discounted && originalLineTotal > lineTotal)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Text(
-                              formatCents(originalLineTotal),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: muted,
-                                decoration: TextDecoration.lineThrough,
-                              ),
+                  Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (item['issue'] == null) ...[
+                          Text(
+                            formatCents(lineTotal),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                      ] else
-                        Text(
-                          'Problem',
-                          style: TextStyle(
-                            color: theme.colorScheme.error,
-                            fontSize: 12,
+                          if (discounted && originalLineTotal > lineTotal)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                formatCents(originalLineTotal),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: muted,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                            ),
+                        ] else
+                          Text(
+                            'Problem',
+                            style: TextStyle(
+                              color: theme.colorScheme.error,
+                              fontSize: 12,
+                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -959,7 +1060,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final shipping = _addresses;
 
     return [
-      _heading(l10n?.shippingAddress ?? 'Delivery address'),
+      _heading(
+        l10n?.shippingAddress ?? 'Delivery address',
+        Icons.location_on_outlined,
+      ),
 
       if (shipping.isEmpty)
         Container(
@@ -1009,7 +1113,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: Text(
-                    'Default',
+                    l10n?.defaultAddress ?? 'Default',
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                 )
@@ -1027,8 +1131,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       if (_serverErrors['shipping_address_id'] != null)
         _errorText(_serverErrors['shipping_address_id']!),
+    ];
+  }
 
-      _heading(l10n?.shippingMethod ?? 'Delivery method'),
+  List<Widget> _shippingMethodSection() {
+    final l10n = AppLocalizations.of(context);
+    return [
+      _heading(
+        l10n?.shippingMethod ?? 'Delivery method',
+        Icons.local_shipping_outlined,
+      ),
 
       if (_refreshing) const LinearProgressIndicator(),
 
@@ -1043,9 +1155,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   List<Widget> _paymentProviders() {
     final l10n = AppLocalizations.of(context);
+    final isDe = Localizations.localeOf(context).languageCode == 'de';
     final covered = _fullyCovered;
     return [
-      _heading(l10n?.checkoutPaymentProvider ?? 'Additional Payment Method'),
+      _heading(
+        l10n?.checkoutPaymentProvider ?? 'Additional Payment Method',
+        Icons.account_balance_wallet_outlined,
+      ),
       if (covered)
         Text(l10n?.checkoutPaymentCovered ?? 'Your order is fully covered.'),
       for (final provider in PaymentProvider.values)
@@ -1053,7 +1169,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           selected: _methodAvailable(provider) && _paymentProvider == provider,
           inMutuallyExclusiveGroup: true,
           child: Opacity(
-            opacity: _noBalance || !_methodAvailable(provider) ? 0.45 : 1,
+            opacity: _noBalance || !_methodAvailable(provider) ? 0.70 : 1,
             child: _choice(
               selected:
                   _methodAvailable(provider) && _paymentProvider == provider,
@@ -1075,17 +1191,25 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       provider == PaymentProvider.paypal
                           ? l10n?.checkoutPayPalUnavailable ??
                                 'PayPal is unavailable on this shop.'
-                          : Localizations.localeOf(context).languageCode == 'de'
+                          : isDe
                           ? 'Diese Zahlungsmethode ist nicht verfügbar.'
                           : 'This payment method is unavailable.',
                     )
-                  : null,
-              trailing: Icon(
+                  : Text(switch (provider) {
+                      PaymentProvider.paypal =>
+                        isDe
+                            ? 'Freigabe direkt bei PayPal.'
+                            : 'Approve your payment on PayPal.',
+                      PaymentProvider.standard =>
+                        isDe
+                            ? 'Mit der regulären Zahlung fortfahren.'
+                            : 'Continue with standard payment.',
+                    }),
+              trailing: _iconBadge(
                 provider == PaymentProvider.paypal
                     ? Icons.account_balance_wallet_outlined
                     : Icons.credit_card_outlined,
-                color: _paymentProvider == provider ? _primary : _muted,
-                size: 23,
+                accent: _paymentProvider == provider,
               ),
             ),
           ),
@@ -1159,10 +1283,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           '· ${formatPercent(percent)}% ${isDe ? 'Rabatt' : 'off'}',
         ),
         subtitle: Text(line()),
-        trailing: Icon(
+        trailing: _iconBadge(
           Icons.workspace_premium_outlined,
-          color: available ? _primary : _muted,
-          size: 23,
+          accent: _useMembership,
         ),
       ),
 
@@ -1219,24 +1342,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final theme = Theme.of(context);
 
     final l10n = AppLocalizations.of(context);
-    final widgets = <Widget>[
-      _heading(l10n?.checkoutPayWithVouchers ?? 'Pay with Vouchers'),
-    ];
-
-    if (!_vouchersAllowed) {
-      return [
-        ...widgets,
-        Text(
-          'Vouchers can only pay for products. Remove gift vouchers and '
-          'memberships from your cart to use a voucher.',
-          style: theme.textTheme.bodySmall,
-        ),
-      ];
+    final isDe = Localizations.localeOf(context).languageCode == 'de';
+    String voucherDetails(int balance, String? expiry) {
+      final amount = formatCents(balance);
+      final validUntil = isDe ? 'gültig bis' : 'valid until';
+      return '${isDe ? 'Guthaben' : 'Balance'} $amount'
+          '${expiry == null ? '' : ' · $validUntil ${expiry.split(RegExp(r"[ T]")).first}'}';
     }
 
-    if (_useMembership) {
-      return [
-        ...widgets,
+    final widgets = <Widget>[
+      _heading(
+        l10n?.checkoutPayWithVouchers ?? 'Pay with Vouchers',
+        Icons.card_giftcard_outlined,
+      ),
+    ];
+
+    final allowed = _vouchersAllowed;
+    if (!allowed) {
+      widgets.add(
+        Text(
+          isDe
+              ? 'Mit Gutscheinen können nur Produkte bezahlt werden. Entfernen Sie Geschenkgutscheine und Mitgliedschaften aus dem Warenkorb, um einen Gutschein einzulösen.'
+              : 'Vouchers can only pay for products. Remove gift vouchers and '
+                    'memberships from your cart to use a voucher.',
+          style: theme.textTheme.bodySmall,
+        ),
+      );
+    } else if (_useMembership) {
+      widgets.add(
         Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
@@ -1244,26 +1377,69 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
-            l10n?.checkoutVoucherMembershipConflict ??
-                'Turn off membership credit above to use a voucher.',
+            isDe
+                ? 'Wenn Sie einen Ihrer Gutscheine auswählen, wird die Zahlung mit Mitgliedsguthaben deaktiviert. Schalten Sie das Mitgliedsguthaben aus, um einen Code einzugeben.'
+                : 'Selecting one of your vouchers turns off membership credit. Turn off membership credit to enter a code.',
             style: theme.textTheme.bodySmall,
           ),
         ),
-      ];
+      );
+    }
+
+    widgets.add(
+      Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 8),
+        child: Text(
+          isDe ? 'Ihre verfügbaren Gutscheine' : 'Your available vouchers',
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+
+    if (_loadingOwned) {
+      widgets.add(const LinearProgressIndicator());
+    } else if (_ownedLoadFailed) {
+      widgets.addAll([
+        Text(
+          isDe
+              ? 'Ihre Gutscheine konnten nicht geladen werden.'
+              : 'Could not load your vouchers.',
+          style: theme.textTheme.bodySmall,
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _placing ? null : _loadOwned,
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(l10n?.retry ?? 'Retry'),
+          ),
+        ),
+      ]);
+    } else if (_owned.isEmpty) {
+      widgets.add(
+        Text(
+          isDe ? 'Keine verfügbaren Gutscheine.' : 'No available vouchers.',
+          style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+        ),
+      );
     }
 
     if (_owned.isNotEmpty) {
-      widgets.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 9),
-          child: Text(
-            'Your vouchers',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+      if (allowed) {
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              isDe
+                  ? 'Wählen Sie bis zu fünf Gutscheine pro Bestellung aus.'
+                  : 'Select up to five vouchers per order.',
+              style: theme.textTheme.bodySmall?.copyWith(color: _muted),
             ),
           ),
-        ),
-      );
+        );
+      }
 
       for (final v in _owned) {
         final id = v['id'] as int;
@@ -1274,7 +1450,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           Card(
             key: ValueKey('own$id'),
             margin: const EdgeInsets.only(bottom: 8),
-            elevation: selected ? 1 : 0,
+            elevation: 0,
             color: selected
                 ? theme.colorScheme.primary.withValues(alpha: 0.05)
                 : theme.colorScheme.surface,
@@ -1282,24 +1458,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             clipBehavior: Clip.antiAlias,
             child: CheckboxListTile(
               value: selected,
-              onChanged: _placing
+              onChanged: _placing || !allowed
                   ? null
                   : (picked) => _togglePicked(id, picked ?? false),
-              secondary: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: _primary.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(
-                  Icons.card_giftcard_outlined,
-                  color: _primary,
-                  size: 21,
-                ),
+              secondary: _iconBadge(
+                Icons.card_giftcard_outlined,
+                accent: selected,
               ),
               title: Text(
-                'Voucher •••• ${v['suffix']}',
+                '${isDe ? 'Gutschein' : 'Voucher'} •••• ${v['suffix']}',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -1307,8 +1474,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               subtitle: Padding(
                 padding: const EdgeInsets.only(top: 3),
                 child: Text(
-                  'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
-                  '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
+                  voucherDetails((v['balance_cents'] as num).toInt(), expires),
                 ),
               ),
               controlAffinity: ListTileControlAffinity.trailing,
@@ -1322,6 +1488,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       }
     }
 
+    if (!allowed || _useMembership) return widgets;
+
     for (var i = 0; i < _vouchers.length; i++) {
       final v = _vouchers[i];
       final expires = v['expires_at'] as String?;
@@ -1334,31 +1502,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           shape: _cardShape(),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            leading: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _primary.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(
-                Icons.card_giftcard_outlined,
-                color: _primary,
-                size: 21,
-              ),
-            ),
+            leading: _iconBadge(Icons.card_giftcard_outlined, accent: true),
             title: Text(
-              'Voucher •••• ${v['suffix']}',
+              '${isDe ? 'Gutschein' : 'Voucher'} •••• ${v['suffix']}',
               style: theme.textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
             ),
             subtitle: Text(
-              'Balance ${formatCents((v['balance_cents'] as num).toInt())}'
-              '${expires == null ? '' : ' · valid until ${expires.substring(0, 10)}'}',
+              voucherDetails((v['balance_cents'] as num).toInt(), expires),
             ),
             trailing: IconButton(
-              tooltip: 'Remove',
+              tooltip: l10n?.remove ?? 'Remove',
               icon: const Icon(Icons.close, size: 20),
               onPressed: _placing ? null : () => _removeVoucher(i),
             ),
@@ -1368,49 +1523,68 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     widgets.add(
-      Container(
-        margin: const EdgeInsets.only(top: 5),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _softSurface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _border),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _voucherInput,
-                enabled: !_placing && !_checkingVoucher,
-                textCapitalization: TextCapitalization.characters,
-                autocorrect: false,
-                enableSuggestions: false,
-                onSubmitted: (_) => _addVoucher(),
-                decoration: const InputDecoration(
-                  labelText: 'Voucher code',
-                  hintText: 'XXXX-XXXX-XXXX-XXXX',
-                  isDense: true,
-                  filled: true,
-                ),
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final inline =
+              constraints.maxWidth >=
+              310 * MediaQuery.textScalerOf(context).scale(14) / 14;
+          final field = TextField(
+            controller: _voucherInput,
+            enabled: !_placing && !_checkingVoucher,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            enableSuggestions: false,
+            onSubmitted: (_) => _addVoucher(),
+            decoration: InputDecoration(
+              labelText: l10n?.voucherCode ?? 'Voucher code',
+              hintText: 'XXXX-XXXX-XXXX-XXXX',
+              filled: true,
+              fillColor: _softSurface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _goldOutline),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: _goldOutline),
               ),
             ),
-            const SizedBox(width: 9),
-            SizedBox(
-              height: 48,
-              child: FilledButton.tonal(
-                onPressed: _placing || _checkingVoucher ? null : _addVoucher,
-                child: _checkingVoucher
-                    ? const SizedBox(
-                        height: 18,
-                        width: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Add'),
-              ),
+          );
+          final apply = OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              foregroundColor: _primary,
+              side: BorderSide(color: _goldOutline),
+              shape: const StadiumBorder(),
             ),
-          ],
-        ),
+            onPressed: _placing || _checkingVoucher ? null : _addVoucher,
+            child: _checkingVoucher
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n?.add ?? 'Add'),
+          );
+
+          if (inline) {
+            return Row(
+              children: [
+                Expanded(child: field),
+                const SizedBox(width: 10),
+                apply,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              field,
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: apply),
+            ],
+          );
+        },
       ),
     );
 
@@ -1472,6 +1646,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       _serverErrors = {};
     });
 
+    final voucherCodes = _voucherCodes;
+    final voucherIds = _voucherIds;
     final body = <String, dynamic>{
       'checkout_key': _checkoutKey,
       'expected_total_cents': _total,
@@ -1482,9 +1658,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ? 'membership_credit'
           : (_hasVouchers ? 'gift_voucher' : 'transaction'),
       'pay_with_membership': _useMembership,
-      if (_vouchers.isNotEmpty)
-        'voucher_codes': [for (final v in _vouchers) v['code']],
-      if (_pickedOwned.isNotEmpty) 'voucher_ids': _pickedOwned.toList(),
+      if (voucherCodes.isNotEmpty) 'voucher_codes': voucherCodes.toList(),
+      if (voucherIds.isNotEmpty) 'voucher_ids': voucherIds,
       if (_requiresShipping) 'shipping_address_id': _shippingAddressId,
       if (_requiresShipping) 'shipping_method_id': _methodId,
     };
@@ -1503,15 +1678,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               .toList() ??
           [];
 
-      if (notifications.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(notifications.join('\n\n')),
-            duration: const Duration(seconds: 6),
-          ),
-        );
-      }
-
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -1526,6 +1692,15 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ),
       );
+
+      if (notifications.isNotEmpty) {
+        SnackbarService.show(
+          SnackBar(
+            content: Text(notifications.join('\n\n')),
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
 
@@ -1609,13 +1784,17 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               ),
             ),
             const SizedBox(width: 12),
-            Text(
-              value,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: discount ? theme.colorScheme.primary : null,
-                fontWeight: bold || discount
-                    ? FontWeight.w700
-                    : FontWeight.normal,
+            Flexible(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: bold || discount ? theme.colorScheme.primary : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontWeight: bold || discount
+                      ? FontWeight.w700
+                      : FontWeight.normal,
+                ),
               ),
             ),
           ],
@@ -1623,187 +1802,111 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       );
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(
-              alpha: theme.brightness == Brightness.light ? 0.035 : 0,
-            ),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return _section([
+      _heading(
+        l10n?.orderSummary ?? 'Order summary',
+        Icons.receipt_long_outlined,
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 16, 12),
-            child: Column(
-              children: [
-                if (_productDiscount > 0) ...[
-                  priceRow(
-                    isDe
-                        ? 'Artikel vor Produktrabatten'
-                        : 'Items before product discounts',
-                    formatCents(_originalGoods),
-                  ),
-                  priceRow(
-                    isDe ? 'Produktrabatte' : 'Product discounts',
-                    '−${formatCents(_productDiscount)}',
-                    discount: true,
-                  ),
-                ] else
-                  priceRow(isDe ? 'Artikel' : 'Items', formatCents(_goods)),
-
-                if (_discount > 0)
-                  priceRow(
-                    isDe ? 'Mitgliederrabatt' : 'Member discount',
-                    '−${formatCents(_discount)}',
-                    discount: true,
-                  ),
-
-                if (_requiresShipping)
-                  priceRow(
-                    l10n?.shipping ?? 'Shipping',
-                    _methodId == null
-                        ? '–'
-                        : (_shipping == 0
-                              ? (l10n?.shippingFree ?? 'Free')
-                              : formatCents(_shipping)),
-                  ),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Divider(
-                    height: 1,
-                    color: theme.colorScheme.outlineVariant,
-                  ),
-                ),
-
-                priceRow(
-                  l10n?.total ?? 'Total',
-                  formatCents(_total),
-                  bold: true,
-                ),
-
-                if (_credit > 0) ...[
-                  const SizedBox(height: 4),
-                  priceRow(
-                    isDe ? 'Aus Ihrem Guthaben' : 'From your membership credit',
-                    '−${formatCents(_credit)}',
-                    discount: true,
-                  ),
-                  priceRow(
-                    _toPay == 0
-                        ? (isDe
-                              ? 'Nichts mehr zu zahlen'
-                              : 'Nothing left to pay')
-                        : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
-                    formatCents(_toPay),
-                    bold: true,
-                  ),
-                ],
-
-                if (_voucherApplied > 0) ...[
-                  const SizedBox(height: 4),
-                  priceRow(
-                    isDe ? 'Aus Ihren Gutscheinen' : 'From your vouchers',
-                    '−${formatCents(_voucherApplied)}',
-                    discount: true,
-                  ),
-                  priceRow(
-                    _toPay == 0
-                        ? (isDe
-                              ? 'Nichts mehr zu zahlen'
-                              : 'Nothing left to pay')
-                        : (isDe ? 'Jetzt zu zahlen' : 'To pay now'),
-                    formatCents(_toPay),
-                    bold: true,
-                  ),
-                ],
-              ],
-            ),
+      if (_productDiscount > 0) ...[
+        priceRow(
+          isDe
+              ? 'Artikel vor Produktrabatten'
+              : 'Items before product discounts',
+          formatCents(_originalGoods),
+        ),
+        priceRow(
+          isDe ? 'Produktrabatte' : 'Product discounts',
+          '−${formatCents(_productDiscount)}',
+          discount: true,
+        ),
+      ] else
+        priceRow(isDe ? 'Artikel' : 'Items', formatCents(_goods)),
+      if (_discount > 0)
+        priceRow(
+          isDe ? 'Mitgliederrabatt' : 'Member discount',
+          '−${formatCents(_discount)}',
+          discount: true,
+        ),
+      if (_requiresShipping)
+        priceRow(
+          l10n?.shipping ?? 'Shipping',
+          _methodId == null
+              ? '–'
+              : (_shipping == 0
+                    ? (l10n?.shippingFree ?? 'Free')
+                    : formatCents(_shipping)),
+        ),
+      Divider(height: 16, color: _border),
+      DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          color: AppTheme.brandGold.withValues(alpha: 0.09),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          child: priceRow(
+            l10n?.total ?? 'Total',
+            formatCents(_total),
+            bold: true,
           ),
-
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withValues(alpha: 0.07),
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(14),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _credit > 0 || _voucherApplied > 0
-                            ? (isDe ? 'Noch zu zahlen' : 'Remaining to pay')
-                            : (l10n?.total ?? 'Total'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        formatCents(
-                          _credit > 0 || _voucherApplied > 0 ? _toPay : _total,
-                        ),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.verified_user_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 21,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  isDe ? 'Inkl. MwSt.' : 'VAT included',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                l10n?.vatNotice ??
-                    'All prices include VAT. The VAT breakdown is shown on your order.',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
-    );
+      if (_credit > 0)
+        priceRow(
+          isDe ? 'Aus Ihrem Guthaben' : 'From your membership credit',
+          '−${formatCents(_credit)}',
+          discount: true,
+        ),
+      if (_voucherApplied > 0)
+        priceRow(
+          isDe ? 'Aus Ihren Gutscheinen' : 'From your vouchers',
+          '−${formatCents(_voucherApplied)}',
+          discount: true,
+        ),
+      if (_credit > 0 || _voucherApplied > 0)
+        priceRow(
+          isDe ? 'Noch zu zahlen' : 'Remaining to pay',
+          formatCents(_toPay),
+          bold: true,
+        ),
+      const SizedBox(height: 8),
+      Text(
+        l10n?.vatNotice ??
+            'All prices include VAT. The VAT breakdown is shown on your order.',
+        style: theme.textTheme.bodySmall?.copyWith(color: _muted),
+      ),
+    ]);
   }
 
   // ---------- body ----------
 
-  Widget _body() {
+  double _checkoutInset(double width) =>
+      ((width - 664) / 2).clamp(16.0, double.infinity);
+
+  Widget _section(List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surface,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: _goldOutline),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: AppTheme.isDark(context) ? 0.18 : 0.055,
+          ),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+
+  Widget _body(double width) {
     final l10n = AppLocalizations.of(context);
     final isDe = (l10n?.localeName ?? currentAppLocale).startsWith('de');
 
@@ -1812,44 +1915,42 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     }
 
     if (_loadError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_loadError!, textAlign: TextAlign.center),
-              const SizedBox(height: 8),
-              TextButton(onPressed: _load, child: Text(l10n?.retry ?? 'Retry')),
-            ],
-          ),
-        ),
+      return AppEmptyState(
+        icon: Icons.wifi_off_rounded,
+        title: l10n?.checkout ?? 'Checkout',
+        message: _loadError!,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: _load,
       );
     }
 
     if (_items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n?.cartEmpty ?? 'Your cart is empty.'),
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n?.back ?? 'Back'),
-            ),
-          ],
-        ),
+      return AppEmptyState(
+        icon: Icons.shopping_bag_outlined,
+        title: l10n?.cartEmpty ?? 'Your cart is empty.',
+        message:
+            l10n?.cartEmptyMessage ?? 'Explore products to start your order.',
+        actionLabel: l10n?.back ?? 'Back',
+        onAction: () => Navigator.pop(context),
       );
     }
 
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 5, 16, 30),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.symmetric(
+        horizontal: _checkoutInset(width),
+        vertical: 12,
+      ),
       children: [
-        _heading(isDe ? 'Ihre Bestellung' : 'Your order'),
-
-        ..._itemRows(),
+        _section([
+          _heading(
+            isDe ? 'Ihre Bestellung' : 'Your order',
+            Icons.shopping_bag_outlined,
+          ),
+          ...ListTile.divideTiles(tiles: _itemRows(), color: _goldOutline),
+        ]),
 
         if (_cart?['can_checkout'] != true)
           Padding(
@@ -1872,24 +1973,30 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
 
-        if (_requiresShipping) ..._deliverySection(),
+        if (_requiresShipping) ...[
+          _section(_deliverySection()),
+          _section(_shippingMethodSection()),
+        ],
 
-        _heading(
-          l10n?.checkoutCreditPayment ?? 'Membership and Voucher Payment',
-        ),
-        ..._paymentSection(),
-        ..._voucherSection(),
-        ..._paymentProviders(),
-
-        _heading(l10n?.orderSummary ?? 'Order summary'),
-
+        _section([
+          _heading(
+            l10n?.checkoutCreditPayment ?? 'Membership and Voucher Payment',
+            Icons.workspace_premium_outlined,
+          ),
+          ..._paymentSection(),
+          Divider(height: 18, color: _border),
+          ..._voucherSection(),
+        ]),
+        _section(_paymentProviders()),
         _summary(),
 
-        const SizedBox(height: 14),
-
         Material(
-          color: _softSurface,
-          borderRadius: BorderRadius.circular(12),
+          color: theme.colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: _goldOutline),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: CheckboxListTile(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 12,
@@ -1903,9 +2010,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             title: Text(
               l10n?.termsAndConditions ??
                   'I accept the terms and conditions and the cancellation policy.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                height: 1.4,
-                fontWeight: FontWeight.w500,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurface,
               ),
             ),
           ),
@@ -1934,87 +2042,105 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   // ---------- bottom checkout action ----------
 
-  Widget? _bottomBar() {
+  Widget? _bottomBar(double width) {
     if (_loading || _cart == null || _items.isEmpty) {
       return null;
     }
 
     final blocker = _blocker;
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final isDe = (l10n?.localeName ?? currentAppLocale).startsWith('de');
+    final hasCreditApplied = _credit > 0 || _voucherApplied > 0;
 
+    final colors = theme.colorScheme;
+    final payable = Row(
+      children: [
+        Expanded(
+          child: Text(
+            hasCreditApplied
+                ? (isDe ? 'Noch zu zahlen' : 'Remaining to pay')
+                : (l10n?.total ?? 'Total'),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            formatCents(hasCreditApplied ? _toPay : _total),
+            textAlign: TextAlign.end,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
+    );
+    final action = FilledButton(
+      onPressed: _canPlace ? _place : null,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppTheme.emeraldDark,
+        foregroundColor: Colors.white,
+        side: BorderSide(color: AppTheme.brandGold.withValues(alpha: 0.72)),
+        minimumSize: const Size(0, 50),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        shape: const StadiumBorder(),
+        textStyle: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child: _placing
+          ? SizedBox.square(
+              dimension: 21,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          : Text(_placeOrderText(context), textAlign: TextAlign.center),
+    );
     return Material(
-      color: theme.colorScheme.surface,
-      elevation: 8,
+      color: colors.surface,
+      elevation: 4,
       child: SafeArea(
         top: false,
         child: Container(
           decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: theme.colorScheme.outlineVariant,
-                width: 0.7,
-              ),
-            ),
+            border: Border(top: BorderSide(color: _goldOutline)),
           ),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: _checkoutInset(width),
+            vertical: 10,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (blocker != null && !_placing)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     blocker,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: _muted),
                   ),
                 ),
-
-              SizedBox(
-                height: 54,
-                child: FilledButton(
-                  onPressed: _canPlace ? _place : null,
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    textStyle: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  child: _placing
-                      ? const SizedBox(
-                          height: 21,
-                          width: 21,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                _placeOrderText(context),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              formatCents(
-                                _credit > 0 || _voucherApplied > 0
-                                    ? _toPay
-                                    : _total,
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
+              if (width >= 560)
+                Row(
+                  children: [
+                    Expanded(child: payable),
+                    const SizedBox(width: 24),
+                    Expanded(child: action),
+                  ],
+                )
+              else ...[
+                payable,
+                const SizedBox(height: 8),
+                action,
+              ],
             ],
           ),
         ),
@@ -2027,18 +2153,48 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final l10n = AppLocalizations.of(context);
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final checkboxTheme = theme.checkboxTheme.copyWith(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      side: WidgetStateBorderSide.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return BorderSide(color: colors.outlineVariant, width: 1.4);
+        }
+        return BorderSide(
+          color: states.contains(WidgetState.selected)
+              ? colors.primary
+              : colors.outline,
+          width: 1.4,
+        );
+      }),
+      fillColor: WidgetStateProperty.resolveWith((states) {
+        if (!states.contains(WidgetState.selected)) return Colors.transparent;
+        return states.contains(WidgetState.disabled)
+            ? colors.outline
+            : colors.primary;
+      }),
+      checkColor: WidgetStatePropertyAll(colors.onPrimary),
+    );
+
     // While the order is being sent, leaving would hide whether it worked.
     return PopScope(
       canPop: !_placing,
-      child: Scaffold(
-        appBar: AppHeader(
-          title: l10n?.checkout ?? 'Checkout',
-          subtitle: isDe ? 'Sichere Kasse' : 'Secure Checkout',
-          user: widget.user,
-          showBackButton: !_placing,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Scaffold(
+          backgroundColor: AppTheme.customerBackground(context),
+          appBar: AppHeader(
+            title: l10n?.checkout ?? 'Checkout',
+            subtitle: isDe ? 'Sichere Kasse' : 'Secure Checkout',
+            user: widget.user,
+            showBackButton: !_placing,
+          ),
+          body: Theme(
+            data: theme.copyWith(checkboxTheme: checkboxTheme),
+            child: _body(constraints.maxWidth),
+          ),
+          bottomNavigationBar: _bottomBar(constraints.maxWidth),
         ),
-        body: _body(),
-        bottomNavigationBar: _bottomBar(),
       ),
     );
   }

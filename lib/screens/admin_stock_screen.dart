@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/money.dart';
 import '../utils/request_key.dart';
 import 'admin_stock_history_screen.dart';
@@ -57,9 +58,7 @@ class _AdminStockScreenState extends State<AdminStockScreen> {
       if (_data == null) {
         setState(() => _error = e.message);
       } else {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -79,9 +78,7 @@ class _AdminStockScreenState extends State<AdminStockScreen> {
     );
     if (message == null || !mounted) return;
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    SnackbarService.showMessage(message, context: context);
     _load();
   }
 
@@ -296,50 +293,86 @@ class _AdminStockScreenState extends State<AdminStockScreen> {
                   ],
                 ),
               )
-            else
+            else ...[
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => _operate('receive'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.primary,
-                        foregroundColor: goldColor,
-                        elevation: 0,
-                      ),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: Text(
-                        l10n?.adminReceiveGoods ?? 'Receive',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        onTap: () => _operate('receive'),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: theme.dividerColor.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.inventory_2_outlined,
+                                size: 22,
+                                color: theme.colorScheme.secondary,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                l10n?.adminReceiveGoods ?? 'Receive',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _operate('adjust'),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: goldColor),
-                        foregroundColor: goldColor,
+                    child: Material(
+                      color: theme.colorScheme.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      child: InkWell(
+                        onTap: () => _operate('adjust'),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: theme.dividerColor.withValues(alpha: 0.2),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.tune,
+                                size: 22,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                l10n?.adminAdjustStock ?? 'Adjust',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      icon: const Icon(Icons.tune, size: 18),
-                      label: Text(l10n?.adminAdjustStock ?? 'Adjust'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => _operate('count'),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: goldColor),
-                        foregroundColor: goldColor,
-                      ),
-                      icon: const Icon(Icons.fact_check_outlined, size: 18),
-                      label: Text(l10n?.adminStocktake ?? 'Count'),
                     ),
                   ),
                 ],
               ),
+            ],
             const SizedBox(height: 16),
             for (final b in balances) _balanceTile(b),
             const SizedBox(height: 12),

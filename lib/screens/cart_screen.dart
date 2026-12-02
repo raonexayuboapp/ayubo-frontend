@@ -1,12 +1,12 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/money.dart';
 import '../widgets/app_bottom_bar.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_header.dart';
 import '../widgets/product_image.dart';
 import '../widgets/quantity_stepper.dart';
@@ -35,8 +35,6 @@ class _CartScreenState extends State<CartScreen> {
   String? _error;
   final Set<int> _busy = {};
 
-  Timer? _undoDismissTimer;
-
   bool get _isGuest => _user.isEmpty;
 
   @override
@@ -45,15 +43,8 @@ class _CartScreenState extends State<CartScreen> {
     _checkAuthAndLoad();
   }
 
-  void _cancelUndoDismissTimer() {
-    _undoDismissTimer?.cancel();
-    _undoDismissTimer = null;
-  }
-
-  @override
-  void dispose() {
-    _cancelUndoDismissTimer();
-    super.dispose();
+  void _dismissSnackbars() {
+    SnackbarService.dismissAll(context: context);
   }
 
   int _intValue(dynamic value) {
@@ -71,11 +62,11 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   void _snack(String text) {
-    // Prevent the Undo timer from dismissing a different notification.
-    _cancelUndoDismissTimer();
+    if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    SnackbarService.show(
       SnackBar(content: Text(text), duration: const Duration(seconds: 3)),
+      context: context,
     );
   }
 
@@ -96,6 +87,8 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+
     setState(() {
       _loading = true;
       _error = null;
@@ -150,7 +143,9 @@ class _CartScreenState extends State<CartScreen> {
       _snack(e.message);
       _load();
     } finally {
-      if (mounted) setState(() => _busy.remove(id));
+      if (mounted) {
+        setState(() => _busy.remove(id));
+      }
     }
   }
 
@@ -159,8 +154,7 @@ class _CartScreenState extends State<CartScreen> {
 
     if (_busy.contains(id)) return;
 
-    _cancelUndoDismissTimer();
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    _dismissSnackbars();
 
     setState(() => _busy.add(id));
 
@@ -171,9 +165,7 @@ class _CartScreenState extends State<CartScreen> {
 
       setState(() => _cart = cart);
 
-      final messenger = ScaffoldMessenger.of(context);
-
-      messenger.showSnackBar(
+      SnackbarService.show(
         SnackBar(
           duration: const Duration(seconds: 4),
           content: Text('"${item['name']}" removed.'),
@@ -181,24 +173,12 @@ class _CartScreenState extends State<CartScreen> {
             label: 'Undo',
             textColor: Theme.of(context).colorScheme.secondary,
             onPressed: () {
-              _cancelUndoDismissTimer();
-              messenger.hideCurrentSnackBar();
+              SnackbarService.dismissAll(context: context);
               _undo(item);
             },
           ),
-          onVisible: () {
-            // Explicitly dismiss the Undo notification after four seconds.
-            _cancelUndoDismissTimer();
-
-            _undoDismissTimer = Timer(const Duration(seconds: 4), () {
-              _undoDismissTimer = null;
-
-              if (mounted) {
-                messenger.hideCurrentSnackBar();
-              }
-            });
-          },
         ),
+        context: context,
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -206,7 +186,9 @@ class _CartScreenState extends State<CartScreen> {
       _snack(e.message);
       _load();
     } finally {
-      if (mounted) setState(() => _busy.remove(id));
+      if (mounted) {
+        setState(() => _busy.remove(id));
+      }
     }
   }
 
@@ -226,6 +208,8 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Future<void> _checkout() async {
+    _dismissSnackbars();
+
     await Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (_) => CheckoutScreen(user: _user)),
@@ -306,10 +290,7 @@ class _CartScreenState extends State<CartScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-
                     const SizedBox(height: 5),
-
-                    // Pack size and unit pricing.
                     if (pack != null && pack.isNotEmpty)
                       Text(
                         pack,
@@ -317,9 +298,7 @@ class _CartScreenState extends State<CartScreen> {
                           color: scheme.onSurface.withValues(alpha: 0.6),
                         ),
                       ),
-
                     const SizedBox(height: 3),
-
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 7,
@@ -349,7 +328,6 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       ],
                     ),
-
                     if (hasDiscount) ...[
                       const SizedBox(height: 5),
                       Row(
@@ -390,7 +368,6 @@ class _CartScreenState extends State<CartScreen> {
                         ],
                       ),
                     ],
-
                     if (issue != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -400,9 +377,7 @@ class _CartScreenState extends State<CartScreen> {
                           style: TextStyle(fontSize: 12, color: scheme.error),
                         ),
                       ),
-
                     const SizedBox(height: 8),
-
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -431,9 +406,7 @@ class _CartScreenState extends State<CartScreen> {
                               ),
                             ),
                           ),
-
                         const Spacer(),
-
                         if (issue == null)
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
@@ -459,7 +432,6 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                       ],
                     ),
-
                     if (hasLineSavings) ...[
                       const SizedBox(height: 4),
                       Align(
@@ -526,11 +498,14 @@ class _CartScreenState extends State<CartScreen> {
         children: [
           Expanded(child: Text(label, style: style)),
           const SizedBox(width: 12),
-          Text(
-            value,
-            style:
-                style?.copyWith(color: valueColor) ??
-                (valueColor != null ? TextStyle(color: valueColor) : null),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style:
+                  style?.copyWith(color: valueColor) ??
+                  (valueColor != null ? TextStyle(color: valueColor) : null),
+            ),
           ),
         ],
       );
@@ -558,7 +533,6 @@ class _CartScreenState extends State<CartScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Original subtotal, shown only when product discounts exist.
               if (hasProductDiscount)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
@@ -572,8 +546,6 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                   ),
                 ),
-
-              // Product discount savings.
               if (hasProductDiscount)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 5),
@@ -586,8 +558,6 @@ class _CartScreenState extends State<CartScreen> {
                     valueColor: AppTheme.primaryGreen,
                   ),
                 ),
-
-              // Current payable goods subtotal.
               row(
                 l10n?.subtotal ?? 'Subtotal',
                 formatCents(subtotal),
@@ -595,7 +565,6 @@ class _CartScreenState extends State<CartScreen> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
-
               for (final t in tax)
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
@@ -609,14 +578,11 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                   ),
                 ),
-
               const SizedBox(height: 8),
-
               ShippingEstimate(
                 cartKey:
                     '${totals['subtotal_cents']}|${totals['item_count']}|$blocking',
               ),
-
               if (blocking > 0)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
@@ -629,9 +595,7 @@ class _CartScreenState extends State<CartScreen> {
                     ),
                   ),
                 ),
-
               const SizedBox(height: 14),
-
               ElevatedButton(
                 onPressed: canCheckout ? _checkout : null,
                 style: ElevatedButton.styleFrom(
@@ -659,61 +623,20 @@ class _CartScreenState extends State<CartScreen> {
   }
 
   Widget _empty() {
-    final theme = Theme.of(context);
-    final goldColor = theme.colorScheme.secondary;
     final l10n = AppLocalizations.of(context);
 
     return RefreshIndicator(
       onRefresh: _load,
-      color: goldColor,
-      child: ListView(
+      color: Theme.of(context).colorScheme.secondary,
+      child: AppEmptyState(
+        icon: Icons.shopping_cart_outlined,
+        title: l10n?.cartEmpty ?? 'Your cart is empty.',
+        actionLabel: l10n?.exploreCollection ?? 'Browse products',
+        onAction: () {
+          _dismissSnackbars();
+          AppBottomBar.open(context, 1, _user);
+        },
         physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 120),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: goldColor.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 48,
-                    color: goldColor,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  l10n?.cartEmpty ?? 'Your cart is empty.',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => AppBottomBar.open(context, 1, _user),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: goldColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    l10n?.exploreCollection ?? 'Browse products',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -781,6 +704,8 @@ class _CartScreenState extends State<CartScreen> {
               const SizedBox(height: 28),
               ElevatedButton.icon(
                 onPressed: () async {
+                  _dismissSnackbars();
+
                   final user = await Navigator.push<Map<String, dynamic>>(
                     context,
                     MaterialPageRoute(
@@ -817,6 +742,8 @@ class _CartScreenState extends State<CartScreen> {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
+                  _dismissSnackbars();
+
                   final user = await Navigator.push<Map<String, dynamic>>(
                     context,
                     MaterialPageRoute(
@@ -854,7 +781,10 @@ class _CartScreenState extends State<CartScreen> {
               ),
               const SizedBox(height: 12),
               TextButton.icon(
-                onPressed: () => AppBottomBar.open(context, 1, _user),
+                onPressed: () {
+                  _dismissSnackbars();
+                  AppBottomBar.open(context, 1, _user);
+                },
                 icon: const Icon(Icons.storefront_outlined, size: 18),
                 label: Text(l10n?.exploreProducts ?? 'Browse Organic Products'),
                 style: TextButton.styleFrom(
@@ -942,6 +872,7 @@ class _CartScreenState extends State<CartScreen> {
     final itemCount = cartItems.length;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.navCart ?? 'Shopping Cart',
         subtitle: itemCount > 0

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
 import '../widgets/voucher_state_chip.dart';
@@ -89,9 +90,7 @@ class _AdminVouchersScreenState extends State<AdminVouchersScreen> {
       });
 
       if (!reset) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }

@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
+import '../services/snackbar_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/dates.dart';
 import '../utils/money.dart';
+import '../widgets/app_empty_state.dart';
 import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/order_status_chip.dart';
@@ -67,9 +70,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       });
 
       if (!reset) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(e.message)));
+        SnackbarService.showMessage(e.message, context: context);
       }
     }
   }
@@ -257,86 +258,24 @@ class _OrdersScreenState extends State<OrdersScreen> {
         child: CircularProgressIndicator(color: goldColor, strokeWidth: 2),
       );
     } else if (_error != null) {
-      body = Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.error_outline,
-                size: 40,
-                color: theme.colorScheme.error,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 16),
-              TextButton.icon(
-                onPressed: () => _load(reset: true),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(l10n?.retry ?? 'Retry'),
-                style: TextButton.styleFrom(foregroundColor: goldColor),
-              ),
-            ],
-          ),
-        ),
+      final isDe = l10n?.localeName.startsWith('de') ?? false;
+      body = AppEmptyState(
+        icon: Icons.error_outline_rounded,
+        title: isDe ? 'Bestellungen nicht verfügbar' : 'Orders unavailable',
+        message: _error,
+        actionLabel: l10n?.retry ?? 'Retry',
+        onAction: () => _load(reset: true),
       );
     } else if (_orders.isEmpty) {
       body = RefreshIndicator(
         onRefresh: () => _load(reset: true),
         color: goldColor,
-        child: ListView(
+        child: AppEmptyState(
+          icon: Icons.receipt_long_outlined,
+          title: l10n?.noOrdersYet ?? 'You have not placed an order yet.',
+          actionLabel: l10n?.exploreCollection ?? 'Browse products',
+          onAction: () => AppBottomBar.open(context, 1, widget.user),
           physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            const SizedBox(height: 120),
-            Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: goldColor.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.receipt_long_outlined,
-                      size: 48,
-                      color: goldColor,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l10n?.noOrdersYet ?? 'You have not placed an order yet.',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () => AppBottomBar.open(context, 1, widget.user),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: goldColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
-                      ),
-                      elevation: 0,
-                    ),
-                    child: Text(
-                      l10n?.exploreCollection ?? 'Browse products',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
       );
     } else {
@@ -384,6 +323,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
     return Scaffold(
+      backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         title: l10n?.myOrders ?? 'My Orders',
         subtitle:
