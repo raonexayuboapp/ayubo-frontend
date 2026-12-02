@@ -5,7 +5,7 @@ import '../services/api_service.dart';
 import '../services/cart_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_bottom_bar.dart';
-import '../widgets/compact_product_card.dart';
+import '../widgets/home/compact_product_card.dart';
 import '../widgets/home/home_bestsellers_section.dart';
 import '../widgets/home/home_categories_section.dart';
 import '../widgets/home/home_family_promo_section.dart';
@@ -123,7 +123,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ApiService.instance.listProducts(page: 1, sort: 'name'),
       ];
 
-      // Fetch membership status for authenticated customers.
       if (!_isGuest) {
         futures.add(
           ApiService.instance.membershipPlans().catchError((err) {
@@ -145,7 +144,6 @@ class _HomeScreenState extends State<HomeScreen> {
       final newestData = results[2] as Map<String, dynamic>;
       final nameData = results[3] as Map<String, dynamic>;
 
-      // Best Sellers: backend-ranked products based on paid units sold.
       final bestSellers = bestSellerData
           .whereType<ProductData>()
           .take(6)
@@ -159,12 +157,8 @@ class _HomeScreenState extends State<HomeScreen> {
           .whereType<ProductData>()
           .toList();
 
-      // New Arrivals are independent of Best Sellers.
-      // A product can appear in both sections.
       final newArrivals = newestList.take(6).toList();
 
-      // Keep the additional collection grid free of products
-      // already displayed in Best Sellers or New Arrivals.
       final bestSellerIds = bestSellers.map((p) => p['id']).toSet();
       final arrivalIds = newArrivals.map((p) => p['id']).toSet();
 
@@ -323,24 +317,37 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // Updated responsive New Arrivals carousel.
   Widget _buildNewArrivalsCarousel() {
     if (_newArrivals.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    return SizedBox(
-      height: 268,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        scrollDirection: Axis.horizontal,
-        itemCount: _newArrivals.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 14),
-        itemBuilder: (context, index) {
-          final product = _newArrivals[index];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 40).clamp(0.0, 560.0).toDouble();
 
-          return CompactProductCard(product: product, user: _user, width: 168);
-        },
-      ),
+        final isNarrow = width < 340;
+
+        final cardHeight = (width / 1.75) + (isNarrow ? 285 : 245);
+
+        return SizedBox(
+          height: cardHeight,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            scrollDirection: Axis.horizontal,
+            itemCount: _newArrivals.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 16),
+            itemBuilder: (context, index) {
+              return CompactProductCard(
+                product: _newArrivals[index],
+                user: _user,
+                width: width,
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -377,6 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildLoadingSkeleton() {
     final isDark = AppTheme.isDark(context);
+
     final shimmerColor = isDark
         ? const Color(0xFF1B2A20)
         : const Color(0xFFE8ECE8);
@@ -582,7 +590,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: CustomScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
-                          // Header
                           SliverToBoxAdapter(
                             child: HomeHeader(
                               user: _user,
@@ -592,10 +599,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          // Search
                           SliverToBoxAdapter(child: HomeSearchBar(user: _user)),
 
-                          // 1. Active paid membership section
                           if (!_isGuest && _membership != null)
                             SliverToBoxAdapter(
                               child: HomeMembershipCard(
@@ -604,7 +609,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                             ),
 
-                          // 2. Categories
                           SliverToBoxAdapter(
                             child: HomeCategoriesSection(
                               user: _user,
@@ -612,7 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          // 3. Best Sellers
+                          // Best Sellers - redesigned featured cards
                           SliverToBoxAdapter(
                             child: HomeBestSellersSection(
                               products: _bestSellers,
@@ -626,7 +630,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          // 4. Physical Shop
                           SliverToBoxAdapter(
                             child: HomeShopExperienceSection(
                               user: _user,
@@ -634,7 +637,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          // 5. New Arrivals
+                          // New Arrivals - same redesigned card
                           if (_newArrivals.isNotEmpty) ...[
                             SliverToBoxAdapter(
                               child: _buildSectionHeader(
@@ -648,7 +651,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
 
-                          // 6. Ayubo Family Membership Promotion
                           SliverToBoxAdapter(
                             child: HomeFamilyPromoSection(
                               user: _user,
@@ -667,12 +669,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
 
-                          // 7. Gift Voucher section
                           SliverToBoxAdapter(
                             child: HomePromoBanner(user: _user),
                           ),
 
-                          // Additional Product Discovery Grid
                           if (_collectionProducts.isNotEmpty) ...[
                             SliverToBoxAdapter(
                               child: _buildSectionHeader(
@@ -688,7 +688,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
 
-                          // Trust Badges & Brand Footer
                           const SliverToBoxAdapter(child: HomeTrustFooter()),
                         ],
                       ),

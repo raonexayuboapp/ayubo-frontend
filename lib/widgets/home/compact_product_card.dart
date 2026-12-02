@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -34,6 +36,9 @@ class CompactProductCard extends StatefulWidget {
 class _CompactProductCardState extends State<CompactProductCard> {
   bool _adding = false;
 
+  static const _panelTop = Color(0xFF315020);
+  static const _panelBottom = Color(0xFF142E1B);
+
   void _openDetail() {
     Navigator.push(
       context,
@@ -50,11 +55,24 @@ class _CompactProductCardState extends State<CompactProductCard> {
     if (_adding) return;
 
     final product = widget.product;
-    final variantId =
-        (product['variants'] as List<dynamic>?)?.firstOrNull?['id'] as int? ??
-        (product['id'] as int);
+
+    final variants = product['variants'];
+    int? variantId;
+
+    if (variants is List && variants.isNotEmpty) {
+      final firstVariant = variants.first;
+
+      if (firstVariant is Map) {
+        variantId = firstVariant['id'] as int?;
+      }
+    }
+
+    variantId ??= product['id'] as int?;
+
+    if (variantId == null) return;
 
     final name = product['name'] as String? ?? 'Product';
+
     final l10n = AppLocalizations.of(context);
     final isDe = l10n?.localeName.startsWith('de') ?? false;
 
@@ -80,6 +98,7 @@ class _CompactProductCardState extends State<CompactProductCard> {
       if (!mounted) return;
 
       final count = CartState.instance.count.value;
+
       widget.onAddedToCart?.call();
 
       ScaffoldMessenger.of(context)
@@ -104,6 +123,7 @@ class _CompactProductCardState extends State<CompactProductCard> {
                 TextButton(
                   onPressed: () {
                     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
                     AppBottomBar.open(context, 4, widget.user ?? const {});
                   },
                   child: Text(
@@ -134,155 +154,528 @@ class _CompactProductCardState extends State<CompactProductCard> {
     }
   }
 
+  String? _categoryName(ProductData product) {
+    String? name(Object? value) {
+      if (value is! String) return null;
+      final text = value.trim();
+      return text.isEmpty || RegExp(r'^\d+$').hasMatch(text) ? null : text;
+    }
+
+    final category = product['category'];
+    final direct =
+        name(product['category_name']) ??
+        (category is Map ? name(category['name']) : null);
+    if (direct != null) return direct;
+
+    final categories = product['categories'];
+    if (categories is List) {
+      for (final entry in categories.whereType<Map>()) {
+        final label = name(entry['name']);
+        if (label != null) return label;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = widget.product;
+    final product = widget.product;
     final l10n = AppLocalizations.of(context);
-    final isDe = l10n?.localeName.startsWith('de') ?? false;
+    final locale = l10n?.localeName ?? currentAppLocale;
+    final isDe = locale.startsWith('de');
     final isDark = AppTheme.isDark(context);
+    final scheme = Theme.of(context).colorScheme;
+    final name = product['name'] as String? ?? '';
+    final category = _categoryName(product);
+    final description = product['short_description'] ?? product['subtitle'];
+    final subtitle = description is String ? description.trim() : '';
+    final inStock = product['in_stock'] == true;
 
-    final priceCents = (p['price_cents'] as num?)?.toInt() ?? 0;
-    final inStock = p['in_stock'] == true;
-    final name = p['name'] as String? ?? '';
-    final imageUrl = p['image_url'] as String?;
-    final productId = p['id'] as int? ?? 0;
+    final price = (product['price_cents'] as num?)?.toInt();
+    final original = (product['original_price_cents'] as num?)?.toInt();
+    final savings = (product['discount_cents'] as num?)?.toInt();
+    final hasDiscount =
+        price != null &&
+        price >= 0 &&
+        original != null &&
+        original > price &&
+        (savings == null || savings > 0);
+    final discountValue = num.tryParse(
+      product['discount_value']?.toString() ?? '',
+    );
+    final String? discountLabel;
+    if (!hasDiscount) {
+      discountLabel = null;
+    } else if (product['discount_type'] == 'percentage' &&
+        discountValue != null &&
+        discountValue > 0 &&
+        discountValue <= 100) {
+      discountLabel = '−${formatPercent(discountValue, locale)}%';
+    } else if (product['discount_type'] == 'fixed') {
+      discountLabel = '−${formatCents(original - price, locale)}';
+    } else {
+      discountLabel = isDe ? 'Angebot' : 'Sale';
+    }
 
-    return Container(
-      width: widget.width,
-      decoration: AppTheme.cardDecoration(
-        context,
-        radius: 16,
-        hasBorder: true,
-        hasShadow: true,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: _openDetail,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 1.05,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ProductImage(url: imageUrl),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: FavouriteButton(
-                        productId: productId,
-                        isFavourite: p['is_favourite'] == true,
-                        overlay: true,
-                        onChanged: (val) {
-                          p['is_favourite'] = val;
-                        },
-                      ),
+    final priceLabel = formatCents(price ?? 0, locale);
+    final originalLabel = hasDiscount ? formatCents(original, locale) : null;
+    final priceColor = Color.lerp(
+      AppTheme.brandGold,
+      AppTheme.brandGoldLight,
+      0.25,
+    )!;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.constrainWidth(
+          widget.width ??
+              (constraints.hasBoundedWidth ? constraints.maxWidth : 260),
+        );
+        final compact = width < 220;
+        final inset = compact ? 8.0 : 16.0;
+        final radius = BorderRadius.circular(compact ? 16 : 22);
+        final nameStyle = TextStyle(
+          color: Colors.white,
+          fontSize: compact ? 14 : (width < 440 ? 20 : 23),
+          height: 1.15,
+          fontWeight: FontWeight.w700,
+        );
+        final textScaler = MediaQuery.textScalerOf(
+          context,
+        ).clamp(maxScaleFactor: 1.4);
+        final nameHeight = (textScaler.scale(nameStyle.fontSize!) * 2.4)
+            .ceilToDouble();
+        final footerHeight = compact ? 34.0 : 40.0;
+        final categoryHeight = category == null ? 0.0 : 19.0;
+        final showSubtitle = !compact && subtitle.isNotEmpty;
+        final subtitleHeight = showSubtitle ? 21.0 : 0.0;
+        final bodyHeight =
+            inset * 2 +
+            categoryHeight +
+            nameHeight +
+            subtitleHeight +
+            5 +
+            footerHeight;
+        final preferredHeight = width / (compact ? 1.12 : 1.56) + bodyHeight;
+        final height = math.min(preferredHeight, constraints.maxHeight);
+        final fittedBodyHeight = math.min(bodyHeight, height);
+        final imageHeight = height - fittedBodyHeight;
+        final badgeInset = compact ? 7.0 : 12.0;
+        final waveHeight = math.min(compact ? 13.0 : 30.0, imageHeight * 0.22);
+        final favouriteSize = math.min(
+          compact ? 38.0 : 42.0,
+          math.max(0.0, math.min(width, imageHeight) - 2 * badgeInset),
+        );
+
+        return Align(
+          alignment: Alignment.topCenter,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.emeraldDark.withValues(
+                      alpha: isDark ? 0.18 : 0.11,
                     ),
-                    if (!inStock)
-                      Positioned(
-                        bottom: 6,
-                        left: 6,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.8),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            isDe ? 'Ausverkauft' : 'Sold out',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+              child: Material(
+                color: _panelTop,
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color: AppTheme.emeraldDark.withValues(alpha: 0.25),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        height: 1.25,
-                        color: AppTheme.textPrimary(context),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            formatCents(priceCents),
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
-                              color: isDark
-                                  ? AppTheme.brandGoldLight
-                                  : AppTheme.brandGoldDark,
+                    SizedBox(
+                      height: imageHeight,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          InkWell(
+                            onTap: _openDetail,
+                            child: ProductImage(
+                              url: product['image_url'] as String?,
                             ),
                           ),
-                        ),
-                        if (inStock)
-                          InkWell(
-                            onTap: _adding ? null : _addToCart,
-                            borderRadius: BorderRadius.circular(10),
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(
-                                color: AppTheme.brandGold,
-                                borderRadius: BorderRadius.circular(10),
+                          if (waveHeight > 0)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              height: waveHeight,
+                              child: const IgnorePointer(
+                                child: CustomPaint(painter: _GoldImageWave()),
                               ),
-                              child: _adding
-                                  ? const Center(
-                                      child: SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                                Color(0xFF1B4332),
-                                              ),
+                            ),
+                          if (favouriteSize > 0)
+                            Positioned(
+                              top: badgeInset,
+                              right: badgeInset,
+                              child: SizedBox.square(
+                                dimension: favouriteSize,
+                                child: Theme(
+                                  data: Theme.of(context).copyWith(
+                                    colorScheme: scheme.copyWith(
+                                      surface: AppTheme.bgLight,
+                                      onSurface: AppTheme.emeraldDark,
+                                    ),
+                                  ),
+                                  child: DecoratedBox(
+                                    decoration: const BoxDecoration(
+                                      color: AppTheme.bgLight,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: FavouriteButton(
+                                      productId: product['id'] as int? ?? 0,
+                                      isFavourite:
+                                          product['is_favourite'] == true,
+                                      overlay: true,
+                                      onChanged: (value) =>
+                                          product['is_favourite'] = value,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          if (discountLabel != null &&
+                              imageHeight >= 32 &&
+                              width > favouriteSize + 3 * badgeInset)
+                            Positioned(
+                              top: badgeInset,
+                              left: badgeInset,
+                              right: favouriteSize + 2 * badgeInset,
+                              child: _imageBadge(discountLabel, sale: true),
+                            ),
+                          if (!inStock && imageHeight >= 32)
+                            Positioned(
+                              bottom: math.min(
+                                waveHeight + badgeInset,
+                                imageHeight * 0.32,
+                              ),
+                              left: badgeInset,
+                              right: badgeInset,
+                              child: _imageBadge(
+                                l10n?.outOfStock ??
+                                    (isDe ? 'Ausverkauft' : 'Out of stock'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      height: fittedBodyHeight,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [_panelTop, _panelBottom],
+                        ),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SizedBox(
+                          width: width,
+                          height: bodyHeight,
+                          child: Padding(
+                            padding: EdgeInsets.all(inset),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (category != null)
+                                  SizedBox(
+                                    height: categoryHeight,
+                                    child: Align(
+                                      alignment: Alignment.topLeft,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: AppTheme.brandGoldLight
+                                              .withValues(alpha: 0.13),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                        ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          child: Text(
+                                            category,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            textScaler: textScaler.clamp(
+                                              maxScaleFactor: 1.15,
+                                            ),
+                                            style: TextStyle(
+                                              color: AppTheme.brandGoldLight,
+                                              fontSize: 10,
+                                              height: 1,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    )
-                                  : const Icon(
-                                      Icons.add_rounded,
-                                      size: 18,
-                                      color: Color(0xFF1B4332),
                                     ),
+                                  ),
+                                SizedBox(
+                                  height: nameHeight,
+                                  child: InkWell(
+                                    onTap: _openDetail,
+                                    child: Text(
+                                      name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textScaler: textScaler,
+                                      style: nameStyle,
+                                    ),
+                                  ),
+                                ),
+                                if (showSubtitle)
+                                  SizedBox(
+                                    height: subtitleHeight,
+                                    child: Text(
+                                      subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textScaler: textScaler.clamp(
+                                        maxScaleFactor: 1.2,
+                                      ),
+                                      style: const TextStyle(
+                                        color: AppTheme.textSecondaryDark,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                const SizedBox(height: 5),
+                                SizedBox(
+                                  height: footerHeight,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                priceLabel,
+                                                style: TextStyle(
+                                                  color: priceColor,
+                                                  fontSize: compact ? 16 : 21,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              if (originalLabel != null) ...[
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  originalLabel,
+                                                  style: TextStyle(
+                                                    color: AppTheme
+                                                        .textSecondaryDark,
+                                                    fontSize: compact ? 11 : 13,
+                                                    decoration: TextDecoration
+                                                        .lineThrough,
+                                                  ),
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      if (inStock && width >= 56) ...[
+                                        const SizedBox(width: 6),
+                                        _buildCartButton(
+                                          l10n?.addToCart ??
+                                              (isDe
+                                                  ? 'In den Warenkorb'
+                                                  : 'Add to Cart'),
+                                          isDe: isDe,
+                                          iconOnly: width < 290,
+                                          width: width < 290
+                                              ? footerHeight
+                                              : width * 0.42,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                      ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _imageBadge(String label, {bool sale = false}) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: sale ? AppTheme.brandGold : AppTheme.emeraldDark,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: sale ? AppTheme.textPrimaryLight : Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+
+  Widget _buildCartButton(
+    String label, {
+    required bool isDe,
+    required bool iconOnly,
+    required double width,
+  }) {
+    final buttonLabel = _adding
+        ? (isDe ? 'Wird hinzugefügt…' : 'Adding…')
+        : label;
+    return SizedBox(
+      width: width,
+      height: double.infinity,
+      child: Tooltip(
+        message: buttonLabel,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(30),
+          clipBehavior: Clip.antiAlias,
+          child: Ink(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppTheme.brandGoldLight, AppTheme.brandGold],
+              ),
+            ),
+            child: InkWell(
+              onTap: _adding ? null : _addToCart,
+              child: Center(
+                child: _adding
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppTheme.emeraldDark,
+                        ),
+                      )
+                    : iconOnly
+                    ? const Icon(
+                        Icons.add_shopping_cart_outlined,
+                        size: 17,
+                        color: AppTheme.emeraldDark,
+                      )
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.add_shopping_cart_outlined,
+                                size: 17,
+                                color: AppTheme.emeraldDark,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                  color: AppTheme.emeraldDark,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoldImageWave extends CustomPainter {
+  const _GoldImageWave();
+
+  Path _edge(Size size, double offset) {
+    final w = size.width;
+    final h = size.height;
+    return Path()
+      ..moveTo(0, h * 0.84 + offset)
+      ..cubicTo(
+        w * 0.24,
+        h * 0.10 + offset,
+        w * 0.32,
+        h * 0.25 + offset,
+        w * 0.49,
+        h * 0.64 + offset,
+      )
+      ..cubicTo(
+        w * 0.67,
+        h * 1.02 + offset,
+        w * 0.82,
+        h * 0.01 + offset,
+        w,
+        h * 0.13 + offset,
+      )
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      _edge(size, -size.height * 0.17),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [
+            AppTheme.brandGoldDark,
+            AppTheme.brandGoldLight,
+            AppTheme.brandGold,
+          ],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      _edge(size, 0),
+      Paint()..color = _CompactProductCardState._panelTop,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoldImageWave oldDelegate) => false;
 }
