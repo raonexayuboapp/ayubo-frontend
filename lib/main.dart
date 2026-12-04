@@ -9,6 +9,7 @@ import 'theme/app_theme.dart';
 import 'providers/app_settings_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/snackbar_service.dart';
+import 'services/push_notifications.dart';
 
 void main() {
   runApp(const ProviderScope(child: MyApp()));
@@ -25,6 +26,7 @@ class MyApp extends ConsumerWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Ayubo Organics',
+      navigatorKey: PushNotifications.instance.navigatorKey,
       scaffoldMessengerKey: SnackbarService.messengerKey,
       navigatorObservers: [SnackbarNavigatorObserver()],
 

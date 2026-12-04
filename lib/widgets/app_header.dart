@@ -7,6 +7,7 @@ import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 import 'auth_prompt_dialog.dart';
 import 'settings_modal.dart';
+import 'notification_button.dart';
 
 /// Reusable application-wide top app bar following the Ayubo Organics design system.
 ///
@@ -234,6 +235,7 @@ class AppHeader extends StatelessWidget implements PreferredSizeWidget {
             },
           ),
         ],
+        if (showSettings) NotificationButton(user: user),
         if (showSettings)
           IconButton(
             tooltip: l10n?.settingsTitle ?? 'Settings',

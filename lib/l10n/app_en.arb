@@ -532,5 +532,85 @@
         "type": "int"
       }
     }
-  }
+  },
+  "adminNotificationTitle": "Notifications",
+  "adminNotificationNew": "New notification",
+  "adminNotificationDrafts": "Drafts",
+  "adminNotificationHistory": "Send history",
+  "adminNotificationLoadFailed": "Could not load. Retry",
+  "adminNotificationEmptyDrafts": "No notification drafts",
+  "adminNotificationEmptyHistory": "No notifications sent",
+  "adminNotificationUntitled": "Untitled draft",
+  "adminNotificationDraft": "Draft",
+  "adminNotificationQueued": "Queued",
+  "adminNotificationSent": "Sent · {count, plural, one{1 customer} other{{count} customers}}",
+  "@adminNotificationSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminNotificationFailed": "Failed",
+  "adminNotificationMore": "Load more",
+  "adminNotificationAllEligible": "All eligible customers",
+  "adminNotificationSelected": "{count, plural, one{1 selected customer} other{{count} selected customers}}",
+  "@adminNotificationSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminNotificationCancel": "Cancel",
+  "adminNotificationChoose": "Select at least one customer.",
+  "adminNotificationAllCount": "All eligible customers ({count})",
+  "@adminNotificationAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminNotificationConfirmSend": "Send notification?",
+  "adminNotificationSend": "Send",
+  "adminNotificationConfirmDelete": "Delete draft?",
+  "adminNotificationDelete": "Delete",
+  "adminNotificationSaveFailed": "Could not save the notification.",
+  "adminNotificationSendFailed": "Could not send. Check both translations and the customer selection before trying again.",
+  "adminNotificationDeleteFailed": "Could not delete the draft.",
+  "adminNotificationEditor": "Notification draft",
+  "adminNotificationDetails": "Notification details",
+  "adminNotificationRecipients": "Recipients",
+  "adminNotificationAll": "All customers",
+  "adminNotificationSpecific": "Specific customers",
+  "adminNotificationSearch": "Search by name or email",
+  "adminNotificationSearchFailed": "Search failed. Retry",
+  "adminNotificationNoMatches": "No customers found",
+  "adminNotificationMoreCustomers": "More customers",
+  "adminNotificationEnglishTitle": "English title",
+  "adminNotificationEnglishMessage": "English message",
+  "adminNotificationGermanTitle": "German title",
+  "adminNotificationGermanMessage": "German message",
+  "adminNotificationRequired": "Required",
+  "adminNotificationSave": "Save draft",
+  "adminNotificationReview": "Review and send",
+  "adminNotificationDeleteDraft": "Delete draft",
+  "adminNotificationEnglish": "English",
+  "adminNotificationGerman": "German",
+  "adminNotificationCustomer": "Customer #{id}",
+  "@adminNotificationCustomer": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "adminNotificationSelectedHeading": "Selected customers",
+  "adminNotificationLoading": "Loading notifications…",
+  "adminNotificationSearching": "Searching for customers…",
+  "adminNotificationWorking": "Saving changes…",
+  "adminNotificationSaved": "Draft saved.",
+  "adminNotificationDeleted": "Draft deleted.",
+  "adminNotificationSubmitted": "Notification submitted for delivery."
 }

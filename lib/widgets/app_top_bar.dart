@@ -12,6 +12,7 @@ import '../theme/app_theme.dart';
 
 import '../services/api_service.dart';
 import 'auth_prompt_dialog.dart';
+import 'notification_button.dart';
 
 class AppTopBar extends ConsumerStatefulWidget implements PreferredSizeWidget {
   final Map<String, dynamic> user;
@@ -225,6 +226,7 @@ class _AppTopBarState extends ConsumerState<AppTopBar> {
               );
             },
           ),
+        NotificationButton(user: widget.user),
         IconButton(
           icon: const Icon(
             Icons.settings_outlined,

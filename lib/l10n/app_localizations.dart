@@ -3151,6 +3151,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Max {max} per order'**
   String maxVouchersNote(int max);
+
+  /// No description provided for @adminNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get adminNotificationTitle;
+
+  /// No description provided for @adminNotificationNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New notification'**
+  String get adminNotificationNew;
+
+  /// No description provided for @adminNotificationDrafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts'**
+  String get adminNotificationDrafts;
+
+  /// No description provided for @adminNotificationHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Send history'**
+  String get adminNotificationHistory;
+
+  /// No description provided for @adminNotificationLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load. Retry'**
+  String get adminNotificationLoadFailed;
+
+  /// No description provided for @adminNotificationEmptyDrafts.
+  ///
+  /// In en, this message translates to:
+  /// **'No notification drafts'**
+  String get adminNotificationEmptyDrafts;
+
+  /// No description provided for @adminNotificationEmptyHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications sent'**
+  String get adminNotificationEmptyHistory;
+
+  /// No description provided for @adminNotificationUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled draft'**
+  String get adminNotificationUntitled;
+
+  /// No description provided for @adminNotificationDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get adminNotificationDraft;
+
+  /// No description provided for @adminNotificationQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get adminNotificationQueued;
+
+  /// No description provided for @adminNotificationSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent · {count, plural, one{1 customer} other{{count} customers}}'**
+  String adminNotificationSent(int count);
+
+  /// No description provided for @adminNotificationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get adminNotificationFailed;
+
+  /// No description provided for @adminNotificationMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get adminNotificationMore;
+
+  /// No description provided for @adminNotificationAllEligible.
+  ///
+  /// In en, this message translates to:
+  /// **'All eligible customers'**
+  String get adminNotificationAllEligible;
+
+  /// No description provided for @adminNotificationSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 selected customer} other{{count} selected customers}}'**
+  String adminNotificationSelected(int count);
+
+  /// No description provided for @adminNotificationCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get adminNotificationCancel;
+
+  /// No description provided for @adminNotificationChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Select at least one customer.'**
+  String get adminNotificationChoose;
+
+  /// No description provided for @adminNotificationAllCount.
+  ///
+  /// In en, this message translates to:
+  /// **'All eligible customers ({count})'**
+  String adminNotificationAllCount(int count);
+
+  /// No description provided for @adminNotificationConfirmSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send notification?'**
+  String get adminNotificationConfirmSend;
+
+  /// No description provided for @adminNotificationSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get adminNotificationSend;
+
+  /// No description provided for @adminNotificationConfirmDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete draft?'**
+  String get adminNotificationConfirmDelete;
+
+  /// No description provided for @adminNotificationDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get adminNotificationDelete;
+
+  /// No description provided for @adminNotificationSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the notification.'**
+  String get adminNotificationSaveFailed;
+
+  /// No description provided for @adminNotificationSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send. Check both translations and the customer selection before trying again.'**
+  String get adminNotificationSendFailed;
+
+  /// No description provided for @adminNotificationDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the draft.'**
+  String get adminNotificationDeleteFailed;
+
+  /// No description provided for @adminNotificationEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification draft'**
+  String get adminNotificationEditor;
+
+  /// No description provided for @adminNotificationDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification details'**
+  String get adminNotificationDetails;
+
+  /// No description provided for @adminNotificationRecipients.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipients'**
+  String get adminNotificationRecipients;
+
+  /// No description provided for @adminNotificationAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All customers'**
+  String get adminNotificationAll;
+
+  /// No description provided for @adminNotificationSpecific.
+  ///
+  /// In en, this message translates to:
+  /// **'Specific customers'**
+  String get adminNotificationSpecific;
+
+  /// No description provided for @adminNotificationSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by name or email'**
+  String get adminNotificationSearch;
+
+  /// No description provided for @adminNotificationSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Search failed. Retry'**
+  String get adminNotificationSearchFailed;
+
+  /// No description provided for @adminNotificationNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No customers found'**
+  String get adminNotificationNoMatches;
+
+  /// No description provided for @adminNotificationMoreCustomers.
+  ///
+  /// In en, this message translates to:
+  /// **'More customers'**
+  String get adminNotificationMoreCustomers;
+
+  /// No description provided for @adminNotificationEnglishTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'English title'**
+  String get adminNotificationEnglishTitle;
+
+  /// No description provided for @adminNotificationEnglishMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'English message'**
+  String get adminNotificationEnglishMessage;
+
+  /// No description provided for @adminNotificationGermanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'German title'**
+  String get adminNotificationGermanTitle;
+
+  /// No description provided for @adminNotificationGermanMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'German message'**
+  String get adminNotificationGermanMessage;
+
+  /// No description provided for @adminNotificationRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Required'**
+  String get adminNotificationRequired;
+
+  /// No description provided for @adminNotificationSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get adminNotificationSave;
+
+  /// No description provided for @adminNotificationReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Review and send'**
+  String get adminNotificationReview;
+
+  /// No description provided for @adminNotificationDeleteDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete draft'**
+  String get adminNotificationDeleteDraft;
+
+  /// No description provided for @adminNotificationEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get adminNotificationEnglish;
+
+  /// No description provided for @adminNotificationGerman.
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get adminNotificationGerman;
+
+  /// No description provided for @adminNotificationCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer #{id}'**
+  String adminNotificationCustomer(int id);
+
+  /// No description provided for @adminNotificationSelectedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected customers'**
+  String get adminNotificationSelectedHeading;
+
+  /// No description provided for @adminNotificationLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading notifications…'**
+  String get adminNotificationLoading;
+
+  /// No description provided for @adminNotificationSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for customers…'**
+  String get adminNotificationSearching;
+
+  /// No description provided for @adminNotificationWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving changes…'**
+  String get adminNotificationWorking;
+
+  /// No description provided for @adminNotificationSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved.'**
+  String get adminNotificationSaved;
+
+  /// No description provided for @adminNotificationDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft deleted.'**
+  String get adminNotificationDeleted;
+
+  /// No description provided for @adminNotificationSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification submitted for delivery.'**
+  String get adminNotificationSubmitted;
 }
 
 class _AppLocalizationsDelegate

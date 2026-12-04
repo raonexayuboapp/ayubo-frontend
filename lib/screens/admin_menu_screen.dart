@@ -10,6 +10,7 @@ import 'admin_tax_rates_screen.dart';
 import 'admin_users_screen.dart';
 import 'admin_vouchers_screen.dart';
 import 'admin_orders_screen.dart';
+import 'admin_notifications_screen.dart';
 
 class AdminMenuScreen extends StatelessWidget {
   final int currentUserId;
@@ -65,6 +66,12 @@ class AdminMenuScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          _entry(
+            context,
+            Icons.notifications_outlined,
+            l10n?.adminNotificationTitle ?? 'Notifications',
+            const AdminNotificationsScreen(),
+          ),
           _entry(
             context,
             Icons.people_outline,
