@@ -1581,4 +1581,182 @@ class AppLocalizationsEn extends AppLocalizations {
   String maxVouchersNote(int max) {
     return 'Max $max per order';
   }
+
+  @override
+  String get adminNotificationTitle => 'Notifications';
+
+  @override
+  String get adminNotificationNew => 'New notification';
+
+  @override
+  String get adminNotificationDrafts => 'Drafts';
+
+  @override
+  String get adminNotificationHistory => 'Send history';
+
+  @override
+  String get adminNotificationLoadFailed => 'Could not load. Retry';
+
+  @override
+  String get adminNotificationEmptyDrafts => 'No notification drafts';
+
+  @override
+  String get adminNotificationEmptyHistory => 'No notifications sent';
+
+  @override
+  String get adminNotificationUntitled => 'Untitled draft';
+
+  @override
+  String get adminNotificationDraft => 'Draft';
+
+  @override
+  String get adminNotificationQueued => 'Queued';
+
+  @override
+  String adminNotificationSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count customers',
+      one: '1 customer',
+    );
+    return 'Sent · $_temp0';
+  }
+
+  @override
+  String get adminNotificationFailed => 'Failed';
+
+  @override
+  String get adminNotificationMore => 'Load more';
+
+  @override
+  String get adminNotificationAllEligible => 'All eligible customers';
+
+  @override
+  String adminNotificationSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected customers',
+      one: '1 selected customer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminNotificationCancel => 'Cancel';
+
+  @override
+  String get adminNotificationChoose => 'Select at least one customer.';
+
+  @override
+  String adminNotificationAllCount(int count) {
+    return 'All eligible customers ($count)';
+  }
+
+  @override
+  String get adminNotificationConfirmSend => 'Send notification?';
+
+  @override
+  String get adminNotificationSend => 'Send';
+
+  @override
+  String get adminNotificationConfirmDelete => 'Delete draft?';
+
+  @override
+  String get adminNotificationDelete => 'Delete';
+
+  @override
+  String get adminNotificationSaveFailed => 'Could not save the notification.';
+
+  @override
+  String get adminNotificationSendFailed =>
+      'Could not send. Check both translations and the customer selection before trying again.';
+
+  @override
+  String get adminNotificationDeleteFailed => 'Could not delete the draft.';
+
+  @override
+  String get adminNotificationEditor => 'Notification draft';
+
+  @override
+  String get adminNotificationDetails => 'Notification details';
+
+  @override
+  String get adminNotificationRecipients => 'Recipients';
+
+  @override
+  String get adminNotificationAll => 'All customers';
+
+  @override
+  String get adminNotificationSpecific => 'Specific customers';
+
+  @override
+  String get adminNotificationSearch => 'Search by name or email';
+
+  @override
+  String get adminNotificationSearchFailed => 'Search failed. Retry';
+
+  @override
+  String get adminNotificationNoMatches => 'No customers found';
+
+  @override
+  String get adminNotificationMoreCustomers => 'More customers';
+
+  @override
+  String get adminNotificationEnglishTitle => 'English title';
+
+  @override
+  String get adminNotificationEnglishMessage => 'English message';
+
+  @override
+  String get adminNotificationGermanTitle => 'German title';
+
+  @override
+  String get adminNotificationGermanMessage => 'German message';
+
+  @override
+  String get adminNotificationRequired => 'Required';
+
+  @override
+  String get adminNotificationSave => 'Save draft';
+
+  @override
+  String get adminNotificationReview => 'Review and send';
+
+  @override
+  String get adminNotificationDeleteDraft => 'Delete draft';
+
+  @override
+  String get adminNotificationEnglish => 'English';
+
+  @override
+  String get adminNotificationGerman => 'German';
+
+  @override
+  String adminNotificationCustomer(int id) {
+    return 'Customer #$id';
+  }
+
+  @override
+  String get adminNotificationSelectedHeading => 'Selected customers';
+
+  @override
+  String get adminNotificationLoading => 'Loading notifications…';
+
+  @override
+  String get adminNotificationSearching => 'Searching for customers…';
+
+  @override
+  String get adminNotificationWorking => 'Saving changes…';
+
+  @override
+  String get adminNotificationSaved => 'Draft saved.';
+
+  @override
+  String get adminNotificationDeleted => 'Draft deleted.';
+
+  @override
+  String get adminNotificationSubmitted =>
+      'Notification submitted for delivery.';
 }

@@ -1595,4 +1595,190 @@ class AppLocalizationsDe extends AppLocalizations {
   String maxVouchersNote(int max) {
     return 'Max. $max pro Bestellung';
   }
+
+  @override
+  String get adminNotificationTitle => 'Benachrichtigungen';
+
+  @override
+  String get adminNotificationNew => 'Neue Benachrichtigung';
+
+  @override
+  String get adminNotificationDrafts => 'Entwürfe';
+
+  @override
+  String get adminNotificationHistory => 'Versandverlauf';
+
+  @override
+  String get adminNotificationLoadFailed =>
+      'Laden fehlgeschlagen. Erneut versuchen';
+
+  @override
+  String get adminNotificationEmptyDrafts => 'Keine Benachrichtigungsentwürfe';
+
+  @override
+  String get adminNotificationEmptyHistory =>
+      'Keine Benachrichtigungen versendet';
+
+  @override
+  String get adminNotificationUntitled => 'Unbenannter Entwurf';
+
+  @override
+  String get adminNotificationDraft => 'Entwurf';
+
+  @override
+  String get adminNotificationQueued => 'In der Warteschlange';
+
+  @override
+  String adminNotificationSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Kunden',
+      one: '1 Kunde',
+    );
+    return 'Versendet · $_temp0';
+  }
+
+  @override
+  String get adminNotificationFailed => 'Fehlgeschlagen';
+
+  @override
+  String get adminNotificationMore => 'Mehr laden';
+
+  @override
+  String get adminNotificationAllEligible => 'Alle berechtigten Kunden';
+
+  @override
+  String adminNotificationSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ausgewählte Kunden',
+      one: '1 ausgewählter Kunde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get adminNotificationCancel => 'Abbrechen';
+
+  @override
+  String get adminNotificationChoose => 'Wähle mindestens einen Kunden aus.';
+
+  @override
+  String adminNotificationAllCount(int count) {
+    return 'Alle berechtigten Kunden ($count)';
+  }
+
+  @override
+  String get adminNotificationConfirmSend => 'Benachrichtigung versenden?';
+
+  @override
+  String get adminNotificationSend => 'Versenden';
+
+  @override
+  String get adminNotificationConfirmDelete => 'Entwurf löschen?';
+
+  @override
+  String get adminNotificationDelete => 'Löschen';
+
+  @override
+  String get adminNotificationSaveFailed =>
+      'Die Benachrichtigung konnte nicht gespeichert werden.';
+
+  @override
+  String get adminNotificationSendFailed =>
+      'Versand fehlgeschlagen. Prüfe beide Sprachversionen und die Kundenauswahl und versuche es erneut.';
+
+  @override
+  String get adminNotificationDeleteFailed =>
+      'Der Entwurf konnte nicht gelöscht werden.';
+
+  @override
+  String get adminNotificationEditor => 'Benachrichtigungsentwurf';
+
+  @override
+  String get adminNotificationDetails => 'Benachrichtigungsdetails';
+
+  @override
+  String get adminNotificationRecipients => 'Empfänger';
+
+  @override
+  String get adminNotificationAll => 'Alle Kunden';
+
+  @override
+  String get adminNotificationSpecific => 'Bestimmte Kunden';
+
+  @override
+  String get adminNotificationSearch => 'Nach Name oder E-Mail suchen';
+
+  @override
+  String get adminNotificationSearchFailed =>
+      'Suche fehlgeschlagen. Erneut versuchen';
+
+  @override
+  String get adminNotificationNoMatches => 'Keine Kunden gefunden';
+
+  @override
+  String get adminNotificationMoreCustomers => 'Weitere Kunden';
+
+  @override
+  String get adminNotificationEnglishTitle =>
+      'Benachrichtigungstitel (Englisch)';
+
+  @override
+  String get adminNotificationEnglishMessage =>
+      'Benachrichtigungstext (Englisch)';
+
+  @override
+  String get adminNotificationGermanTitle => 'Benachrichtigungstitel (Deutsch)';
+
+  @override
+  String get adminNotificationGermanMessage =>
+      'Benachrichtigungstext (Deutsch)';
+
+  @override
+  String get adminNotificationRequired => 'Pflichtfeld';
+
+  @override
+  String get adminNotificationSave => 'Entwurf speichern';
+
+  @override
+  String get adminNotificationReview => 'Vorschau und Versand';
+
+  @override
+  String get adminNotificationDeleteDraft => 'Entwurf löschen';
+
+  @override
+  String get adminNotificationEnglish => 'Englisch';
+
+  @override
+  String get adminNotificationGerman => 'Deutsch';
+
+  @override
+  String adminNotificationCustomer(int id) {
+    return 'Kunde Nr. $id';
+  }
+
+  @override
+  String get adminNotificationSelectedHeading => 'Ausgewählte Kunden';
+
+  @override
+  String get adminNotificationLoading => 'Benachrichtigungen werden geladen …';
+
+  @override
+  String get adminNotificationSearching => 'Kunden werden gesucht …';
+
+  @override
+  String get adminNotificationWorking => 'Änderungen werden gespeichert …';
+
+  @override
+  String get adminNotificationSaved => 'Entwurf gespeichert.';
+
+  @override
+  String get adminNotificationDeleted => 'Entwurf gelöscht.';
+
+  @override
+  String get adminNotificationSubmitted =>
+      'Benachrichtigung zum Versand übergeben.';
 }

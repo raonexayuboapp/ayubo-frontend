@@ -3,6 +3,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/foundation.dart';
 import '../utils/money.dart';
 import 'cart_state.dart';
+import 'push_notifications.dart';
+
+typedef NotificationRequest =
+    Future<Map<String, dynamic>> Function(
+      String method,
+      String path, {
+      Object? body,
+    });
 
 class ApiException implements Exception {
   final String message;
@@ -119,6 +127,25 @@ class ApiService {
           ? errs.map((k, v) => MapEntry(k.toString(), v.toString()))
           : const {},
     );
+  }
+
+  Future<Map<String, dynamic>> notificationRequest(
+    String method,
+    String path, {
+    Object? body,
+  }) async {
+    final response = await _send(method, '/api/$path', auth: true, body: body);
+    return (response['data'] as Map).cast<String, dynamic>();
+  }
+
+  Future<void> syncNotificationLanguage(String language) async {
+    if (await hasToken()) {
+      await notificationRequest(
+        'PATCH',
+        'notifications/language',
+        body: {'language': language},
+      );
+    }
   }
 
   // ---------- endpoints ----------
@@ -303,6 +330,7 @@ class ApiService {
   }
 
   Future<void> logout() async {
+    await PushNotifications.instance.unregister();
     try {
       await _send('POST', '/api/auth/logout', auth: true);
     } on ApiException {
@@ -482,19 +510,21 @@ class ApiService {
     int? categoryId,
     String sort = 'newest',
     int page = 1,
+    bool offers = false,
   }) async {
     final path = Uri(
       path: '/api/products',
       queryParameters: {
         'page': '$page',
         'sort': sort,
+        if (offers) 'offers': '1',
         'lang': currentAppLocale,
         if (search.isNotEmpty) 'search': search,
         if (categoryId != null) 'category_id': '$categoryId',
       },
     ).toString();
 
-    final res = await _send('GET', path);
+    final res = await _send('GET', path, auth: true);
     final data = res['data'];
 
     if (data is Map<String, dynamic>) {

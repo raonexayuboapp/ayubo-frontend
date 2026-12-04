@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../services/api_service.dart';
 import '../utils/money.dart';
 
 // Theme Mode Notifier (Light / Dark / System)
@@ -78,6 +81,11 @@ class LocaleNotifier extends StateNotifier<Locale> {
     state = Locale(languageCode);
     try {
       await _storage.write(key: _storageKey, value: languageCode);
+      unawaited(
+        ApiService.instance
+            .syncNotificationLanguage(languageCode)
+            .catchError((Object _) {}),
+      );
     } catch (_) {}
   }
 }

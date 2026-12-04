@@ -6,6 +6,7 @@ import '../../screens/profile_screen.dart';
 import '../../services/api_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/auth_prompt_dialog.dart';
+import '../notification_button.dart';
 
 class HomeHeader extends StatelessWidget {
   final Map<String, dynamic>? user;
@@ -83,7 +84,7 @@ class HomeHeader extends StatelessWidget {
     final greeting = _greetingText(context);
 
     const actionSize = 48.0;
-    final wingWidth = isAdmin ? actionSize * 2 : actionSize;
+    final wingWidth = isAdmin || !_isGuest ? actionSize * 2 : actionSize;
 
     return DecoratedBox(
       decoration: const BoxDecoration(
@@ -118,13 +119,19 @@ class HomeHeader extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: wingWidth,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: _headerAction(
-                          tooltip: l10n?.settingsTitle ?? 'Settings',
-                          icon: Icons.tune_rounded,
-                          onPressed: onOpenSettings,
-                        ),
+                      child: Row(
+                        children: [
+                          if (!_isGuest)
+                            NotificationButton(
+                              user: user,
+                              color: AppTheme.brandGold,
+                            ),
+                          _headerAction(
+                            tooltip: l10n?.settingsTitle ?? 'Settings',
+                            icon: Icons.tune_rounded,
+                            onPressed: onOpenSettings,
+                          ),
+                        ],
                       ),
                     ),
                     Expanded(
