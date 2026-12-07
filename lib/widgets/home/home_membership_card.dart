@@ -71,7 +71,7 @@ class HomeMembershipCard extends StatelessWidget {
       membership: membership,
       plan: plan,
       isDe: isDe,
-      fallback: l10n?.activeMember ?? 'Active Member',
+      fallback: isDe ? 'Ayubo Mitglied' : 'Ayubo Member',
     );
 
     final creditCents = (membership?['credit_cents'] as num?)?.toInt();
@@ -79,7 +79,7 @@ class HomeMembershipCard extends StatelessWidget {
     final statusLabel = _localizedStatus(status, isDe);
 
     final title = _isMember
-        ? planName
+        ? (isDe ? 'Ayubo Mitglied' : 'Ayubo Member')
         : (isExpired ? planName : (l10n?.familyTitle ?? 'Ayubo Family'));
 
     final description = _isMember

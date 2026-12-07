@@ -1781,4 +1781,66 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get adminNotificationSubmitted =>
       'Benachrichtigung zum Versand übergeben.';
+
+  @override
+  String get notificationMembershipPurchase => 'Mitgliedschaftskauf';
+
+  @override
+  String get notificationVoucherPurchase => 'Geschenkgutscheinkauf';
+
+  @override
+  String get notificationMembershipPlan => 'Mitgliedschaftsplan';
+
+  @override
+  String get notificationStartsOn => 'Startdatum';
+
+  @override
+  String get notificationDuration => 'Laufzeit';
+
+  @override
+  String notificationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Tage',
+      one: '1 Tag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationPlanDiscount => 'Rabatt';
+
+  @override
+  String get notificationPaidAmount => 'Bezahlt';
+
+  @override
+  String get notificationPaymentStatus => 'Zahlungsstatus';
+
+  @override
+  String get notificationPaid => 'Erfolgreich';
+
+  @override
+  String get notificationPurchaseDate => 'Kaufdatum';
+
+  @override
+  String get notificationMembership => 'Mitgliedschaft';
+
+  @override
+  String get notificationVoucher => 'Geschenkgutschein';
+
+  @override
+  String get notificationEventDate => 'Datum';
+
+  @override
+  String get notificationVoucherUsed => 'Eingelöster Betrag';
+
+  @override
+  String get notificationRefund => 'Erstattung';
+
+  @override
+  String get notificationRefundAmount => 'Erstatteter Betrag';
+
+  @override
+  String get notificationTracking => 'Sendungsverfolgung';
 }

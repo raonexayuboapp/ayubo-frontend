@@ -17,6 +17,7 @@ class ProductsScreen extends StatefulWidget {
   final String initialSearch;
   final int? initialCategoryId;
   final String initialSort;
+  final bool offersOnly;
 
   const ProductsScreen({
     super.key,
@@ -24,6 +25,7 @@ class ProductsScreen extends StatefulWidget {
     this.initialSearch = '',
     this.initialCategoryId,
     this.initialSort = 'newest',
+    this.offersOnly = false,
   });
 
   @override
@@ -202,6 +204,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         search: _searchQuery,
         categoryId: _categoryId,
         sort: _sort,
+        offers: widget.offersOnly,
         page: requestedPage,
       );
 
@@ -618,7 +621,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
       backgroundColor: AppTheme.customerBackground(context),
       appBar: AppHeader(
         user: widget.user,
-        title: _isGerman ? 'Produkte' : 'Products',
+        title: widget.offersOnly
+            ? (_isGerman ? 'Angebote' : 'Offers')
+            : (_isGerman ? 'Produkte' : 'Products'),
         subtitle: _isGerman
             ? 'Ceylon Bio-Kollektion'
             : 'Ceylon Organic Collection',

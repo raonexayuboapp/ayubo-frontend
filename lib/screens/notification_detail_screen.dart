@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../l10n/app_localizations.dart';
 import '../utils/money.dart';
 import '../widgets/app_header.dart';
 
@@ -15,8 +16,9 @@ class NotificationDetailScreen extends StatelessWidget {
   final String timestamp;
 
   String? _localized(Object? values, String language) {
+    if (values is String) return values.trim().isEmpty ? null : values;
     if (values is! Map) return null;
-    for (final code in [language, 'en', 'de']) {
+    for (final code in [language, 'en', 'de', 'fallback']) {
       final value = values[code];
       if (value is String && value.trim().isNotEmpty) return value;
     }
@@ -74,9 +76,17 @@ class NotificationDetailScreen extends StatelessWidget {
                 const SizedBox(height: 20),
                 SelectableText(message, style: theme.textTheme.bodyLarge),
                 if (details is Map && notification['type'] == 'order')
-                  _order(details, language, german),
+                  _order(context, details, language, german),
                 if (details is Map && notification['type'] == 'discount')
                   _discount(details, language, german),
+                if (details is Map &&
+                    (notification['type'] == 'membership_purchase' ||
+                        notification['type'] == 'voucher_purchase' ||
+                        notification['type'] == 'membership_event' ||
+                        notification['type'] == 'voucher_event'))
+                  _purchase(context, details, language),
+                if (details is Map && notification['type'] == 'refund')
+                  _refund(context, details, language),
               ],
             ),
           ),
@@ -85,11 +95,118 @@ class NotificationDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _order(Map details, String language, bool german) {
+  Widget _purchase(BuildContext context, Map details, String language) {
+    final l10n = AppLocalizations.of(context)!;
+    final type = notification['type'];
+    final membership =
+        type == 'membership_purchase' || type == 'membership_event';
+    final name = _localized(details['name'], language);
+    DateTime? date(Object? value) {
+      if (value is! String) return null;
+      return DateTime.tryParse(
+        value.endsWith('Z') ? value : '${value}Z',
+      )?.toLocal();
+    }
+
+    final start = date(details['starts_at']);
+    final expires = date(details['expires_at']);
+    final purchased = date(details['purchased_at']);
+    final eventDate = date(details['event_at']);
+    final dates = DateFormat.yMMMMd(language);
+    final currency = details['currency'];
+    final paid = details['paid_cents'];
+    final credit = details['credit_cents'];
+    final discount = details['discount_percent'];
+    final items = details['items'];
+    return _DetailSection(
+      heading: switch (type) {
+        'membership_purchase' => l10n.notificationMembershipPurchase,
+        'membership_event' => l10n.notificationMembership,
+        'voucher_event' => l10n.notificationVoucher,
+        _ => l10n.notificationVoucherPurchase,
+      },
+      children: [
+        if (name != null)
+          _DetailRow(
+            membership
+                ? l10n.notificationMembershipPlan
+                : l10n.notificationVoucher,
+            name,
+          ),
+        if (start != null)
+          _DetailRow(l10n.notificationStartsOn, dates.format(start)),
+        if (purchased != null)
+          _DetailRow(l10n.notificationPurchaseDate, dates.format(purchased)),
+        if (eventDate != null && eventDate != expires)
+          _DetailRow(l10n.notificationEventDate, dates.format(eventDate)),
+        if (expires != null) _DetailRow(l10n.validUntil, dates.format(expires)),
+        if (discount is num)
+          _DetailRow(
+            l10n.notificationPlanDiscount,
+            '${formatPercent(discount, language)}${language == 'de' ? ' ' : ''}%',
+          ),
+        if (credit is int && currency is String)
+          _DetailRow(l10n.membershipCredit, _money(credit, currency, language)),
+        if (items is List)
+          for (final item in items.whereType<Map>()) ...[
+            if (_localized(item['name'], language) case final String itemName)
+              _DetailRow(
+                itemName,
+                item['quantity'] is int ? '× ${item['quantity']}' : '',
+              ),
+            if (item['value_cents'] is int && currency is String)
+              _DetailRow(
+                l10n.voucherValue,
+                _money(item['value_cents'] as int, currency, language),
+              ),
+          ],
+        if (paid is int && currency is String)
+          _DetailRow(
+            l10n.notificationPaidAmount,
+            _money(paid, currency, language),
+          ),
+        if (details['value_cents'] case final int value when currency is String)
+          _DetailRow(l10n.voucherValue, _money(value, currency, language)),
+        if (details['used_cents'] case final int used when currency is String)
+          _DetailRow(
+            l10n.notificationVoucherUsed,
+            _money(used, currency, language),
+          ),
+        if (details['payment_status'] == 'paid')
+          _DetailRow(l10n.notificationPaymentStatus, l10n.notificationPaid),
+      ],
+    );
+  }
+
+  Widget _refund(BuildContext context, Map details, String language) {
+    final l10n = AppLocalizations.of(context)!;
+    final currency = details['currency'];
+    return _DetailSection(
+      heading: l10n.notificationRefund,
+      children: [
+        if (details['order_number'] case final String number)
+          _DetailRow(l10n.orderNumber, number),
+        if (details['refunded_cents'] case final int amount
+            when currency is String)
+          _DetailRow(
+            l10n.notificationRefundAmount,
+            _money(amount, currency, language),
+          ),
+      ],
+    );
+  }
+
+  Widget _order(
+    BuildContext context,
+    Map details,
+    String language,
+    bool german,
+  ) {
     final items = details['items'];
     final status = _localized(details['status'], language);
     final total = details['total_cents'];
     final currency = details['currency'];
+    final tracking = details['tracking'];
     return _DetailSection(
       heading: german ? 'Bestelldetails' : 'Order details',
       children: [
@@ -98,7 +215,8 @@ class NotificationDetailScreen extends StatelessWidget {
         if (status != null) _DetailRow('Status', status),
         if (items is List)
           for (final item in items.whereType<Map>())
-            if (item['name'] case final String name)
+            if ((_localized(item['names'], language) ?? item['name'])
+                case final String name)
               _DetailRow(
                 name,
                 '× ${formatQuantity(num.tryParse('${item['quantity']}') ?? 0, language)}',
@@ -108,6 +226,14 @@ class NotificationDetailScreen extends StatelessWidget {
             german ? 'Gesamtbetrag' : 'Order total',
             _money(total, currency, language),
           ),
+        if (tracking is List)
+          for (final shipment in tracking.whereType<Map>())
+            if (shipment['tracking_number'] case final String number)
+              _DetailRow(
+                _localized(shipment['carrier'], language) ??
+                    AppLocalizations.of(context)!.notificationTracking,
+                number,
+              ),
       ],
     );
   }

@@ -1759,4 +1759,66 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adminNotificationSubmitted =>
       'Notification submitted for delivery.';
+
+  @override
+  String get notificationMembershipPurchase => 'Membership purchase';
+
+  @override
+  String get notificationVoucherPurchase => 'Gift voucher purchase';
+
+  @override
+  String get notificationMembershipPlan => 'Membership plan';
+
+  @override
+  String get notificationStartsOn => 'Start date';
+
+  @override
+  String get notificationDuration => 'Duration';
+
+  @override
+  String notificationDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get notificationPlanDiscount => 'Discount';
+
+  @override
+  String get notificationPaidAmount => 'Amount paid';
+
+  @override
+  String get notificationPaymentStatus => 'Payment status';
+
+  @override
+  String get notificationPaid => 'Successful';
+
+  @override
+  String get notificationPurchaseDate => 'Purchase date';
+
+  @override
+  String get notificationMembership => 'Membership';
+
+  @override
+  String get notificationVoucher => 'Gift voucher';
+
+  @override
+  String get notificationEventDate => 'Event date';
+
+  @override
+  String get notificationVoucherUsed => 'Amount used';
+
+  @override
+  String get notificationRefund => 'Refund';
+
+  @override
+  String get notificationRefundAmount => 'Refunded amount';
+
+  @override
+  String get notificationTracking => 'Tracking';
 }

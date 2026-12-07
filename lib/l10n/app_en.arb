@@ -612,5 +612,30 @@
   "adminNotificationWorking": "Saving changes…",
   "adminNotificationSaved": "Draft saved.",
   "adminNotificationDeleted": "Draft deleted.",
-  "adminNotificationSubmitted": "Notification submitted for delivery."
+  "adminNotificationSubmitted": "Notification submitted for delivery.",
+  "notificationMembershipPurchase": "Membership purchase",
+  "notificationVoucherPurchase": "Gift voucher purchase",
+  "notificationMembershipPlan": "Membership plan",
+  "notificationStartsOn": "Start date",
+  "notificationDuration": "Duration",
+  "notificationDays": "{count, plural, one{1 day} other{{count} days}}",
+  "@notificationDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notificationPlanDiscount": "Discount",
+  "notificationPaidAmount": "Amount paid",
+  "notificationPaymentStatus": "Payment status",
+  "notificationPaid": "Successful",
+  "notificationPurchaseDate": "Purchase date",
+  "notificationMembership": "Membership",
+  "notificationVoucher": "Gift voucher",
+  "notificationEventDate": "Event date",
+  "notificationVoucherUsed": "Amount used",
+  "notificationRefund": "Refund",
+  "notificationRefundAmount": "Refunded amount",
+  "notificationTracking": "Tracking"
 }
