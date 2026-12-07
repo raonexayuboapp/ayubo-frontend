@@ -3463,6 +3463,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notification submitted for delivery.'**
   String get adminNotificationSubmitted;
+
+  /// No description provided for @notificationMembershipPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership purchase'**
+  String get notificationMembershipPurchase;
+
+  /// No description provided for @notificationVoucherPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift voucher purchase'**
+  String get notificationVoucherPurchase;
+
+  /// No description provided for @notificationMembershipPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership plan'**
+  String get notificationMembershipPlan;
+
+  /// No description provided for @notificationStartsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Start date'**
+  String get notificationStartsOn;
+
+  /// No description provided for @notificationDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get notificationDuration;
+
+  /// No description provided for @notificationDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 day} other{{count} days}}'**
+  String notificationDays(int count);
+
+  /// No description provided for @notificationPlanDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discount'**
+  String get notificationPlanDiscount;
+
+  /// No description provided for @notificationPaidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount paid'**
+  String get notificationPaidAmount;
+
+  /// No description provided for @notificationPaymentStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment status'**
+  String get notificationPaymentStatus;
+
+  /// No description provided for @notificationPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Successful'**
+  String get notificationPaid;
+
+  /// No description provided for @notificationPurchaseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase date'**
+  String get notificationPurchaseDate;
+
+  /// No description provided for @notificationMembership.
+  ///
+  /// In en, this message translates to:
+  /// **'Membership'**
+  String get notificationMembership;
+
+  /// No description provided for @notificationVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift voucher'**
+  String get notificationVoucher;
+
+  /// No description provided for @notificationEventDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Event date'**
+  String get notificationEventDate;
+
+  /// No description provided for @notificationVoucherUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount used'**
+  String get notificationVoucherUsed;
+
+  /// No description provided for @notificationRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get notificationRefund;
+
+  /// No description provided for @notificationRefundAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded amount'**
+  String get notificationRefundAmount;
+
+  /// No description provided for @notificationTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking'**
+  String get notificationTracking;
 }
 
 class _AppLocalizationsDelegate

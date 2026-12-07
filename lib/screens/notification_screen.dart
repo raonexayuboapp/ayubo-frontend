@@ -283,6 +283,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
     final icon = switch (item['type']) {
       'order' => Icons.local_shipping_outlined,
       'discount' => Icons.sell_outlined,
+      'membership_purchase' ||
+      'membership_event' => Icons.card_membership_outlined,
+      'voucher_purchase' || 'voucher_event' => Icons.card_giftcard_outlined,
+      'refund' => Icons.receipt_long_outlined,
+      'account' => Icons.security_outlined,
       _ => Icons.campaign_outlined,
     };
     return Card.outlined(

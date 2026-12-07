@@ -34,6 +34,96 @@ Map<String, dynamic> item({bool german = false, bool read = false}) => {
 };
 
 void main() {
+  testWidgets('voucher lifecycle details show the used amount in German', (tester) async {
+    await tester.pumpWidget(app(
+      const NotificationDetailScreen(
+        timestamp: '',
+        notification: {
+          'type': 'voucher_event',
+          'title': 'Geschenkgutschein eingelöst',
+          'message': 'Dein Geschenkgutschein wurde für einen Einkauf verwendet.',
+          'details': {
+            'name': {'en': 'Gift voucher', 'de': 'Geschenkgutschein'},
+            'currency': 'EUR',
+            'value_cents': 2500,
+            'used_cents': 1000,
+            'event_at': '2026-12-07 13:00:00',
+          },
+        },
+      ),
+      language: 'de',
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Eingelöster Betrag'), findsOneWidget);
+    expect(find.text('10,00 €'), findsOneWidget);
+    expect(find.text('25,00 €'), findsOneWidget);
+    expect(find.text('Gift voucher'), findsNothing);
+  });
+  testWidgets(
+    'purchase details localize catalogue names and tolerate missing fields',
+    (tester) async {
+      const membership = NotificationDetailScreen(
+        timestamp: '',
+        notification: {
+          'type': 'membership_purchase',
+          'title': 'Mitgliedschaft aktiviert',
+          'message': 'Deine Mitgliedschaft ist aktiv.',
+          'details': {
+            'name': {
+              'en': 'Premium membership',
+              'de': 'Premium-Mitgliedschaft',
+            },
+            'credit_cents': 2000,
+            'starts_at': '2026-01-01 12:00:00',
+            'expires_at': '2027-01-01 12:00:00',
+            'paid_cents': 5000,
+            'currency': 'EUR',
+            'payment_status': 'paid',
+          },
+        },
+      );
+      await tester.pumpWidget(app(membership, language: 'de'));
+      await tester.pumpAndSettle();
+      expect(find.text('Premium-Mitgliedschaft'), findsOneWidget);
+      expect(find.text('20,00 €'), findsOneWidget);
+      expect(find.text('50,00 €'), findsOneWidget);
+      expect(find.text('Erfolgreich'), findsOneWidget);
+      expect(find.text('Laufzeit'), findsNothing);
+
+      await tester.pumpWidget(
+        app(
+          const NotificationDetailScreen(
+            timestamp: '',
+            notification: {
+              'type': 'voucher_purchase',
+              'title': 'Gift voucher purchase complete',
+              'message': 'Your gift voucher purchase was successful.',
+              'details': {
+                'currency': 'EUR',
+                'paid_cents': 5000,
+                'items': [
+                  {
+                    'name': {'en': 'Gift voucher', 'de': 'Geschenkgutschein'},
+                    'value_cents': 2500,
+                    'quantity': 2,
+                  },
+                  {
+                    'name': {'en': '', 'de': 'Nur Deutsch'},
+                  },
+                ],
+              },
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Gift voucher'), findsOneWidget);
+      expect(find.text('Geschenkgutschein'), findsNothing);
+      expect(find.text('Nur Deutsch'), findsOneWidget);
+      expect(find.text('€25.00'), findsOneWidget);
+      expect(find.text('× 2'), findsOneWidget);
+    },
+  );
   testWidgets('the admin composer follows German and English app locales', (
     tester,
   ) async {

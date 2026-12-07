@@ -10,7 +10,7 @@ import '../widgets/app_bottom_bar.dart';
 import '../widgets/app_header.dart';
 import '../widgets/auth_prompt_dialog.dart';
 import '../widgets/prompt_dialog.dart';
-import 'checkout_screen.dart';
+import 'cart_screen.dart';
 import 'vouchers_screen.dart';
 
 typedef VoucherAmountData = Map<String, dynamic>;
@@ -344,10 +344,10 @@ class _GiftVouchersScreenState extends State<GiftVouchersScreen> {
       _showCartSnack(
         l10n?.voucherAddedToCartMessage(quantity, formattedPrice) ??
             'Added $quantity × $formattedPrice voucher.',
-        l10n?.checkout ?? 'Checkout',
+        l10n?.navCart ?? 'View Cart',
         () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => CheckoutScreen(user: _user)),
+          MaterialPageRoute(builder: (_) => CartScreen(user: _user)),
         ),
       );
     } on ApiException catch (e) {
