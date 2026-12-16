@@ -3571,6 +3571,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tracking'**
   String get notificationTracking;
+
+  /// No description provided for @adminDeleteProductTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete product?'**
+  String get adminDeleteProductTitle;
+
+  /// No description provided for @adminDeleteProductConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}” (ID {id})? This cannot be undone. Products with history or other business references will be archived instead, preserving existing records.'**
+  String adminDeleteProductConfirm(String name, String id);
+
+  /// No description provided for @adminDeletingProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleting product…'**
+  String get adminDeletingProduct;
+
+  /// No description provided for @adminProductDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Product deleted.'**
+  String get adminProductDeleted;
+
+  /// No description provided for @adminProductArchivedOnDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Product archived because it has business references. Existing records were preserved.'**
+  String get adminProductArchivedOnDelete;
+
+  /// No description provided for @adminProductDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the product. Please try again.'**
+  String get adminProductDeleteFailed;
+
+  /// No description provided for @adminProductDeleteNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection failed. Refresh the list to check whether the product was deleted before trying again.'**
+  String get adminProductDeleteNetworkError;
+
+  /// No description provided for @adminProductDeleteNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Product no longer exists. Refresh the list.'**
+  String get adminProductDeleteNotFound;
+
+  /// No description provided for @adminProductDeleteForbidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator access is required. Please sign in with an authorized account.'**
+  String get adminProductDeleteForbidden;
+
+  /// No description provided for @adminProductDeleteInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Product is still in use. Archive it instead.'**
+  String get adminProductDeleteInUse;
+
+  /// No description provided for @adminProductDeleteBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The system is busy. Please try again.'**
+  String get adminProductDeleteBusy;
 }
 
 class _AppLocalizationsDelegate

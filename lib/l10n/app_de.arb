@@ -578,5 +578,26 @@
   "notificationVoucherUsed": "Eingelöster Betrag",
   "notificationRefund": "Erstattung",
   "notificationRefundAmount": "Erstatteter Betrag",
-  "notificationTracking": "Sendungsverfolgung"
+  "notificationTracking": "Sendungsverfolgung",
+  "adminDeleteProductTitle": "Produkt löschen?",
+  "adminDeleteProductConfirm": "„{name}“ (ID {id}) löschen? Dies kann nicht rückgängig gemacht werden. Produkte mit Historie oder anderen geschäftlichen Verknüpfungen werden stattdessen archiviert. Bestehende Datensätze bleiben erhalten.",
+  "adminDeletingProduct": "Produkt wird gelöscht…",
+  "adminProductDeleted": "Produkt gelöscht.",
+  "adminProductArchivedOnDelete": "Das Produkt wurde wegen geschäftlicher Verknüpfungen archiviert. Bestehende Datensätze bleiben erhalten.",
+  "adminProductDeleteFailed": "Das Produkt konnte nicht gelöscht werden. Bitte erneut versuchen.",
+  "adminProductDeleteNetworkError": "Verbindung fehlgeschlagen. Aktualisiere die Liste, um vor einem erneuten Versuch zu prüfen, ob das Produkt gelöscht wurde.",
+  "adminProductDeleteNotFound": "Das Produkt existiert nicht mehr. Aktualisiere die Liste.",
+  "adminProductDeleteForbidden": "Administratorrechte sind erforderlich. Bitte mit einem berechtigten Konto anmelden.",
+  "adminProductDeleteInUse": "Das Produkt wird noch verwendet. Archiviere es stattdessen.",
+  "adminProductDeleteBusy": "Das System ist beschäftigt. Bitte erneut versuchen.",
+  "@adminDeleteProductConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "id": {
+        "type": "String"
+      }
+    }
+  }
 }

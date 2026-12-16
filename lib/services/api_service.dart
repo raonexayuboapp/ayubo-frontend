@@ -638,6 +638,15 @@ class ApiService {
     await _send('POST', '/api/admin/products', auth: true, body: body);
   }
 
+  Future<String> adminDeleteProduct(int id) async {
+    final res = await _send('DELETE', '/api/admin/products/$id', auth: true);
+    final outcome = (res['data'] as Map<String, dynamic>)['outcome'];
+    if (outcome != 'deleted' && outcome != 'archived') {
+      throw ApiException('Unexpected product deletion response.');
+    }
+    return outcome as String;
+  }
+
   Future<void> adminUpdateProduct(int id, Map<String, dynamic> body) async {
     await _send('PATCH', '/api/admin/products/$id', auth: true, body: body);
   }
