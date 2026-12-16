@@ -1821,4 +1821,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationTracking => 'Tracking';
+
+  @override
+  String get adminDeleteProductTitle => 'Delete product?';
+
+  @override
+  String adminDeleteProductConfirm(String name, String id) {
+    return 'Delete “$name” (ID $id)? This cannot be undone. Products with history or other business references will be archived instead, preserving existing records.';
+  }
+
+  @override
+  String get adminDeletingProduct => 'Deleting product…';
+
+  @override
+  String get adminProductDeleted => 'Product deleted.';
+
+  @override
+  String get adminProductArchivedOnDelete =>
+      'Product archived because it has business references. Existing records were preserved.';
+
+  @override
+  String get adminProductDeleteFailed =>
+      'Could not delete the product. Please try again.';
+
+  @override
+  String get adminProductDeleteNetworkError =>
+      'Connection failed. Refresh the list to check whether the product was deleted before trying again.';
+
+  @override
+  String get adminProductDeleteNotFound =>
+      'Product no longer exists. Refresh the list.';
+
+  @override
+  String get adminProductDeleteForbidden =>
+      'Administrator access is required. Please sign in with an authorized account.';
+
+  @override
+  String get adminProductDeleteInUse =>
+      'Product is still in use. Archive it instead.';
+
+  @override
+  String get adminProductDeleteBusy => 'The system is busy. Please try again.';
 }

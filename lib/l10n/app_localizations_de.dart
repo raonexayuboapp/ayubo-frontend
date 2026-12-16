@@ -1843,4 +1843,46 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notificationTracking => 'Sendungsverfolgung';
+
+  @override
+  String get adminDeleteProductTitle => 'Produkt löschen?';
+
+  @override
+  String adminDeleteProductConfirm(String name, String id) {
+    return '„$name“ (ID $id) löschen? Dies kann nicht rückgängig gemacht werden. Produkte mit Historie oder anderen geschäftlichen Verknüpfungen werden stattdessen archiviert. Bestehende Datensätze bleiben erhalten.';
+  }
+
+  @override
+  String get adminDeletingProduct => 'Produkt wird gelöscht…';
+
+  @override
+  String get adminProductDeleted => 'Produkt gelöscht.';
+
+  @override
+  String get adminProductArchivedOnDelete =>
+      'Das Produkt wurde wegen geschäftlicher Verknüpfungen archiviert. Bestehende Datensätze bleiben erhalten.';
+
+  @override
+  String get adminProductDeleteFailed =>
+      'Das Produkt konnte nicht gelöscht werden. Bitte erneut versuchen.';
+
+  @override
+  String get adminProductDeleteNetworkError =>
+      'Verbindung fehlgeschlagen. Aktualisiere die Liste, um vor einem erneuten Versuch zu prüfen, ob das Produkt gelöscht wurde.';
+
+  @override
+  String get adminProductDeleteNotFound =>
+      'Das Produkt existiert nicht mehr. Aktualisiere die Liste.';
+
+  @override
+  String get adminProductDeleteForbidden =>
+      'Administratorrechte sind erforderlich. Bitte mit einem berechtigten Konto anmelden.';
+
+  @override
+  String get adminProductDeleteInUse =>
+      'Das Produkt wird noch verwendet. Archiviere es stattdessen.';
+
+  @override
+  String get adminProductDeleteBusy =>
+      'Das System ist beschäftigt. Bitte erneut versuchen.';
 }

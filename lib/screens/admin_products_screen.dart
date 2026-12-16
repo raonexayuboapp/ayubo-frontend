@@ -10,7 +10,9 @@ import 'admin_product_form_screen.dart';
 typedef ProductListData = Map<String, dynamic>;
 
 class AdminProductsScreen extends StatefulWidget {
-  const AdminProductsScreen({super.key});
+  const AdminProductsScreen({super.key, this.api});
+
+  final ApiService? api;
 
   @override
   State<AdminProductsScreen> createState() => _AdminProductsScreenState();
@@ -18,6 +20,10 @@ class AdminProductsScreen extends StatefulWidget {
 
 class _AdminProductsScreenState extends State<AdminProductsScreen> {
   static const _statuses = ['', 'draft', 'published', 'archived'];
+
+  ApiService get _api => widget.api ?? ApiService.instance;
+  int? _deletingId;
+  bool _deleteInFlight = false;
 
   final _search = TextEditingController();
   List<ProductListData> _products = [];
@@ -61,7 +67,7 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
       _error = null;
     });
     try {
-      final data = await ApiService.instance.adminListProducts(
+      final data = await _api.adminListProducts(
         search: _search.text.trim(),
         status: _status,
         page: _page,
@@ -97,7 +103,83 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
         builder: (_) => AdminProductFormScreen(productId: productId),
       ),
     );
-    if (saved == true) _load(reset: true);
+    if (saved == true && mounted) _load(reset: true);
+  }
+
+  Future<void> _deleteProduct(ProductListData product) async {
+    if (_deletingId != null || _loading) return;
+    final id = product['id'] as int;
+    final l10n = AppLocalizations.of(context)!;
+    // Guard the confirmation as well as the request against duplicate taps.
+    setState(() => _deletingId = id);
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(l10n.adminDeleteProductTitle),
+          content: Text(
+            l10n.adminDeleteProductConfirm(
+              localizedProductName(product, context: context),
+              '$id',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.delete),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+      setState(() => _deleteInFlight = true);
+      final outcome = await _api.adminDeleteProduct(id);
+      if (!mounted) return;
+      SnackbarService.showMessage(
+        outcome == 'archived'
+            ? l10n.adminProductArchivedOnDelete
+            : l10n.adminProductDeleted,
+        context: context,
+      );
+      // Clear stale results before fetching so a failed refresh cannot show a
+      // deleted product as editable or deletable.
+      setState(() => _products = []);
+      await _load(reset: true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      final message = switch (e.statusCode) {
+        401 || 403 => l10n.adminProductDeleteForbidden,
+        404 => l10n.adminProductDeleteNotFound,
+        409 => l10n.adminProductDeleteInUse,
+        503 => l10n.adminProductDeleteBusy,
+        422 =>
+          e.fieldErrors.isEmpty ? e.message : e.fieldErrors.values.join('\n'),
+        null => l10n.adminProductDeleteNetworkError,
+        _ => l10n.adminProductDeleteFailed,
+      };
+      SnackbarService.showMessage(message, context: context);
+    } catch (_) {
+      if (mounted) {
+        SnackbarService.showMessage(
+          l10n.adminProductDeleteFailed,
+          context: context,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deletingId = null;
+          _deleteInFlight = false;
+        });
+      }
+    }
   }
 
   Widget _buildStatusBadge(BuildContext context, String status) {
@@ -242,17 +324,19 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
               horizontal: 20,
               vertical: 6,
             ),
-            onTap: () {
-              if (p['product_type'] == 'membership') {
-                SnackbarService.showMessage(
-                  l10n?.adminMembershipsManagedUnder ??
-                      'Memberships are managed under Admin > Membership plans.',
-                  context: context,
-                );
-                return;
-              }
-              _openForm(p['id'] as int);
-            },
+            onTap: _deletingId != null
+                ? null
+                : () {
+                    if (p['product_type'] == 'membership') {
+                      SnackbarService.showMessage(
+                        l10n?.adminMembershipsManagedUnder ??
+                            'Memberships are managed under Admin > Membership plans.',
+                        context: context,
+                      );
+                      return;
+                    }
+                    _openForm(p['id'] as int);
+                  },
             leading: Container(
               width: 40,
               height: 40,
@@ -283,7 +367,35 @@ class _AdminProductsScreenState extends State<AdminProductsScreen> {
                 ),
               ),
             ),
-            trailing: _buildStatusBadge(context, status),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildStatusBadge(context, status),
+                if (_deleteInFlight && _deletingId == p['id'])
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: l10n!.adminDeletingProduct,
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: l10n!.delete,
+                    onPressed: _deletingId != null || _loading
+                        ? null
+                        : () => _deleteProduct(p),
+                    icon: Icon(
+                      Icons.delete_outline,
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       );
