@@ -37,6 +37,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   bool _error = false;
   bool _marking = false;
   bool _handledInitial = false;
+  bool _acknowledged = false;
   StreamSubscription<void>? _push;
 
   String _text(String en, String de) => _language == 'de' ? de : en;
@@ -90,7 +91,18 @@ class _NotificationScreenState extends State<NotificationScreen> {
         _unreadCount = (data['unread'] as num).toInt();
         _loading = false;
       });
-      widget.onUnread((data['unread'] as num).toInt());
+      if (!_acknowledged && !more && !_unread && items.isNotEmpty) {
+        _acknowledged = true;
+        try {
+          final ack = await _send('POST', 'notifications/acknowledge',
+              body: {'through_id': items.first['id']});
+          final badge = (ack['badge'] as num).toInt();
+          PushNotifications.instance.updates.add(null);
+          if (mounted) widget.onUnread(badge);
+        } catch (_) {
+          _acknowledged = false;
+        }
+      }
     } catch (_) {
       if (!mounted || request != _request) return;
       setState(() {
@@ -109,7 +121,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
           : 'notifications/${item['id']}/read';
       final data = await _send('POST', path);
       if (!mounted) return false;
-      widget.onUnread((data['unread'] as num).toInt());
       setState(() {
         _unreadCount = (data['unread'] as num).toInt();
         for (final row in _items) {

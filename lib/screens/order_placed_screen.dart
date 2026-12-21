@@ -359,6 +359,17 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen> {
                               ),
                             ),
                           ),
+                        if (item['tax_rate_percent'] is num &&
+                            item['tax_cents'] != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 3),
+                            child: Text(
+                              '${isDe ? 'Enthaltene MwSt.' : 'Included VAT'} '
+                              '(${formatPercent(item['tax_rate_percent'] as num, isDe ? 'de' : 'en')}%): '
+                              '${formatCents(_cents(item['tax_cents']))}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ),
                       ],
                     ),
                   );

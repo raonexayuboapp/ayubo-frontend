@@ -6,6 +6,7 @@ import 'package:ayubo_customer_app/screens/admin_notifications_screen.dart';
 import 'package:ayubo_customer_app/screens/notification_screen.dart';
 import 'package:ayubo_customer_app/screens/notification_detail_screen.dart';
 import 'package:ayubo_customer_app/widgets/notification_button.dart';
+import 'package:ayubo_customer_app/services/push_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -256,6 +257,37 @@ void main() {
     () => FlutterSecureStorage.setMockInitialValues({'auth_token': 'fixture'}),
   );
 
+  testWidgets('viewing the inbox clears only the badge until a new notice', (tester) async {
+    var badge = 1;
+    final requests = <String>[];
+    await tester.pumpWidget(app(Scaffold(appBar: AppBar(actions: [
+      NotificationButton(user: const {'id': 1}, request: (method, path, {body}) async {
+        requests.add('$method $path');
+        if (path == 'notifications/unread') return {'unread': 1, 'badge': badge};
+        if (path == 'notifications/acknowledge') {
+          badge = 0;
+          return {'badge': badge};
+        }
+        return {'items': [item()], 'unread': 1};
+      }),
+    ]))));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+    await tester.tap(find.byTooltip('Notifications'));
+    await tester.pumpAndSettle();
+    expect(requests, contains('POST notifications/acknowledge'));
+    expect(find.byTooltip('Mark as read'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
+    expect(requests.where((r) => r.endsWith('/read') || r.endsWith('/read-all')), isEmpty);
+    badge = 1;
+    PushNotifications.instance.updates.add(null);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'shows loading, reloads translations and retains items on error',
     (tester) async {
@@ -308,6 +340,7 @@ void main() {
     'updates the bell after marking read and displays the unread empty state',
     (tester) async {
       var unread = 100;
+      var badgeCount = 100;
       final requests = <String>[];
       await tester.pumpWidget(
         app(
@@ -319,7 +352,11 @@ void main() {
                   request: (method, path, {body}) async {
                     requests.add(path);
                     if (path == 'notifications/unread') {
-                      return {'unread': unread};
+                      return {'unread': unread, 'badge': badgeCount};
+                    }
+                    if (path == 'notifications/acknowledge') {
+                      badgeCount = 0;
+                      return {'badge': badgeCount};
                     }
                     if (path.endsWith('/read')) unread = 99;
                     if (path.endsWith('/read-all')) unread = 0;
@@ -350,6 +387,8 @@ void main() {
 
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
+      expect(requests, contains('notifications/acknowledge'));
+      expect(unread, 100);
       expect(
         tester.widget<Text>(find.text('Order shipped')).style?.fontWeight,
         FontWeight.w700,
@@ -578,6 +617,7 @@ void main() {
           request: (method, path, {body}) async {
             requests.add('$method $path');
             if (path == 'notifications/7') return unreadItem;
+            if (path == 'notifications/acknowledge') return {'badge': 0};
             if (method == 'POST') return {'unread': 0};
             return {
               'items': [unreadItem],

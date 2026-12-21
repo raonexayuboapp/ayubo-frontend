@@ -28,7 +28,7 @@ class MyApp extends ConsumerWidget {
       title: 'Ayubo Organics',
       navigatorKey: PushNotifications.instance.navigatorKey,
       scaffoldMessengerKey: SnackbarService.messengerKey,
-      navigatorObservers: [SnackbarNavigatorObserver()],
+      navigatorObservers: [SnackbarNavigatorObserver(), PushNotifications.instance.routes],
 
       // App themes
       themeMode: themeMode,
