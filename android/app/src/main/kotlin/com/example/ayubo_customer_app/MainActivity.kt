@@ -22,6 +22,16 @@ class MainActivity : FlutterActivity() {
 
     private var notifications: MethodChannel? = null
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 26) {
+            getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+                NotificationChannel(TRAY_CHANNEL, getString(R.string.ayubo_notification_channel),
+                    NotificationManager.IMPORTANCE_HIGH)
+            )
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         notifications = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).apply {

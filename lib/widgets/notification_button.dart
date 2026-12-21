@@ -19,12 +19,27 @@ class NotificationButton extends StatefulWidget {
 }
 
 class _NotificationButtonState extends State<NotificationButton>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   int _unread = 0;
   int _request = 0;
   bool _signedIn = false;
   Timer? _poll;
   StreamSubscription<void>? _push;
+  ModalRoute<dynamic>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (_route != route) {
+      PushNotifications.instance.routes.unsubscribe(this);
+      _route = route;
+      if (route != null) PushNotifications.instance.routes.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() => _refresh();
 
   @override
   void initState() {
@@ -48,11 +63,15 @@ class _NotificationButtonState extends State<NotificationButton>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(PushNotifications.instance.register(widget.user?['id'], refresh: true));
+      _refresh();
+    }
   }
 
   @override
   void dispose() {
+    PushNotifications.instance.routes.unsubscribe(this);
     _poll?.cancel();
     _push?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -78,7 +97,7 @@ class _NotificationButtonState extends State<NotificationButton>
             'notifications/unread',
           );
       if (mounted && request == _request) {
-        _setUnread((result['unread'] as num).toInt());
+        _setUnread((result['badge'] as num?)?.toInt() ?? 0);
       }
     } catch (_) {
       // Keep the last known count during a connection failure.

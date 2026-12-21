@@ -33,6 +33,7 @@ class PushNotifications {
 
   static final instance = PushNotifications._();
   final navigatorKey = GlobalKey<NavigatorState>();
+  final routes = RouteObserver<ModalRoute<dynamic>>();
   final updates = StreamController<void>.broadcast();
   static const _tray = MethodChannel('ayubo/notifications');
   static const _deviceKey = 'ayubo_push_installation';
@@ -83,10 +84,10 @@ class PushNotifications {
     }
   }
 
-  Future<void> register(Object? userId) async {
+  Future<void> register(Object? userId, {bool refresh = false}) async {
     if (userId == null ||
         _registering ||
-        (_userId == userId && _registeredToken != null)) {
+        (!refresh && _userId == userId && _registeredToken != null)) {
       return;
     }
     final session = _session;
@@ -128,7 +129,7 @@ class PushNotifications {
   Future<void> _queueToken(String token) {
     final user = _userId;
     _deviceOperation = _deviceOperation.then((_) async {
-      if (user == null || user != _userId || token == _registeredToken) return;
+      if (user == null || user != _userId) return;
       try {
         final previous =
             _registeredToken ?? await _storage.read(key: _deviceKey);
