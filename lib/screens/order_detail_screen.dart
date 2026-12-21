@@ -327,7 +327,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
     final discount = _cents(totals['discount_cents']);
     final shipping = _cents(totals['shipping_cents']);
-    final tax = ((totals['tax'] as List<dynamic>?) ?? const [])
+    final tax = ((totals['product_tax'] as List<dynamic>?) ?? const [])
         .whereType<OrderData>()
         .toList();
 
@@ -370,8 +370,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
           for (final t in tax)
             _row(
               isDe
-                  ? 'inkl. ${formatPercent(t['rate_percent'] as num)}% MwSt. (netto ${formatCents(_cents(t['net_cents']))})'
-                  : 'incl. ${formatPercent(t['rate_percent'] as num)}% VAT (net ${formatCents(_cents(t['net_cents']))})',
+                  ? 'Artikel: ${formatPercent(t['rate_percent'] as num)}% MwSt. (netto ${formatCents(_cents(t['net_cents']))})'
+                  : 'Products: ${formatPercent(t['rate_percent'] as num)}% VAT (net ${formatCents(_cents(t['net_cents']))})',
               formatCents(_cents(t['tax_cents'])),
               small: true,
             ),
