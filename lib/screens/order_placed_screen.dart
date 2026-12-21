@@ -359,7 +359,7 @@ class _OrderPlacedScreenState extends State<OrderPlacedScreen> {
                               ),
                             ),
                           ),
-                        if (item['tax_rate_percent'] is num &&
+                        if (lineTotal > 0 && item['tax_rate_percent'] is num &&
                             item['tax_cents'] != null)
                           Padding(
                             padding: const EdgeInsets.only(top: 3),
