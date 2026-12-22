@@ -64,7 +64,6 @@ class _NotificationButtonState extends State<NotificationButton>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      unawaited(PushNotifications.instance.register(widget.user?['id'], refresh: true));
       _refresh();
     }
   }
@@ -90,7 +89,6 @@ class _NotificationButtonState extends State<NotificationButton>
         if (!signedIn) _unread = 0;
       });
       if (!signedIn) return;
-      unawaited(PushNotifications.instance.register(widget.user?['id']));
       final result =
           await (widget.request ?? ApiService.instance.notificationRequest)(
             'GET',

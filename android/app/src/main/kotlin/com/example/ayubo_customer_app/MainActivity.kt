@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -48,6 +49,22 @@ class MainActivity : FlutterActivity() {
                         val id = intent.getStringExtra(NOTIFICATION_ID)
                         intent.removeExtra(NOTIFICATION_ID)
                         result.success(id)
+                    }
+                    "notificationSettings" -> {
+                        val settings = if (Build.VERSION.SDK_INT >= 26) {
+                            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                putExtra(Settings.EXTRA_CHANNEL_ID, TRAY_CHANNEL)
+                            }
+                        } else {
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                        }
+                        try {
+                            startActivity(settings)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
                     }
                     else -> result.notImplemented()
                 }
@@ -91,7 +108,7 @@ class MainActivity : FlutterActivity() {
             Notification.Builder(this)
         }
         manager.notify(id, 0, builder
-            .setSmallIcon(android.R.drawable.stat_notify_chat)
+            .setSmallIcon(R.drawable.ic_stat_ayubo)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(Notification.BigTextStyle().bigText(message))
