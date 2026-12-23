@@ -8,28 +8,29 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../screens/notification_screen.dart';
+import '../firebase_options.dart';
 import 'api_service.dart';
 import 'snackbar_service.dart';
 
-const _firebaseOptions = FirebaseOptions(
-  apiKey: String.fromEnvironment('FIREBASE_API_KEY'),
-  appId: String.fromEnvironment('FIREBASE_APP_ID'),
-  messagingSenderId: String.fromEnvironment('FIREBASE_SENDER_ID'),
-  projectId: String.fromEnvironment('FIREBASE_PROJECT_ID'),
-);
+FirebaseOptions? get _firebaseOptions =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? DefaultFirebaseOptions.currentPlatform
+        : null;
 
 @pragma('vm:entry-point')
 Future<void> firebaseBackgroundNotification(RemoteMessage message) async {
   // FCM displays the notification payload. The server already persisted the inbox row.
   if (Firebase.apps.isEmpty) {
     await Firebase.initializeApp(
-      options: _firebaseOptions.appId.isEmpty ? null : _firebaseOptions,
+      options: _firebaseOptions,
     );
   }
 }
 
-class PushNotifications {
-  PushNotifications._();
+class PushNotifications with WidgetsBindingObserver {
+  PushNotifications._() {
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   static final instance = PushNotifications._();
   final navigatorKey = GlobalKey<NavigatorState>();
@@ -45,17 +46,40 @@ class PushNotifications {
   bool _opening = false;
   bool _registering = false;
   int _session = 0;
+  Timer? _uploadRetry;
+  int _retrySeconds = 30;
 
   bool get _supported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS);
 
+  bool get canOpenAndroidNotificationSettings =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> openAndroidNotificationSettings() async {
+    if (!canOpenAndroidNotificationSettings) return;
+    try {
+      await _tray.invokeMethod<bool>('notificationSettings');
+    } on PlatformException {
+      // System settings may be unavailable on some devices.
+    } on MissingPluginException {
+      // Older platform builds may not support this action.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _userId != null) {
+      unawaited(register(_userId, refresh: true));
+    }
+  }
+
   Future<bool> _initialize() async {
     if (!_supported) return false;
     try {
       await Firebase.initializeApp(
-        options: _firebaseOptions.appId.isEmpty ? null : _firebaseOptions,
+        options: _firebaseOptions,
       );
       if (defaultTargetPlatform == TargetPlatform.android) {
         _tray.setMethodCallHandler((call) async {
@@ -79,7 +103,8 @@ class PushNotifications {
         onError: (Object _) {},
       );
       return true;
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Ayubo Firebase initialization failed: ${error.runtimeType}');
       return false;
     }
   }
@@ -91,17 +116,26 @@ class PushNotifications {
       return;
     }
     final session = _session;
+    _userId = userId;
     _registering = true;
     try {
-      if (!await (_setup ??= _initialize()) || session != _session) return;
+      if (!await (_setup ??= _initialize())) {
+        _setup = null;
+        return;
+      }
+      if (session != _session) return;
       _userId = userId;
       final messaging = FirebaseMessaging.instance;
-      final initial = await messaging.getInitialMessage();
-      if (initial != null) unawaited(_open(initial));
-      if (initial == null && defaultTargetPlatform == TargetPlatform.android) {
-        final tapped = await _tray.invokeMethod<String>('takeTap');
-        final id = int.tryParse(tapped ?? '');
-        if (id != null && id > 0) unawaited(_openId(id));
+      try {
+        final initial = await messaging.getInitialMessage();
+        if (initial != null) unawaited(_open(initial));
+        if (initial == null && defaultTargetPlatform == TargetPlatform.android) {
+          final tapped = await _tray.invokeMethod<String>('takeTap');
+          final id = int.tryParse(tapped ?? '');
+          if (id != null && id > 0) unawaited(_openId(id));
+        }
+      } catch (error) {
+        debugPrint('Ayubo notification tap recovery failed: ${error.runtimeType}');
       }
       var settings = await messaging.getNotificationSettings();
       const permissionKey = 'notification_permission_requested';
@@ -119,7 +153,8 @@ class PushNotifications {
           await messaging.register();
         }
       }
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Ayubo push registration failed: ${error.runtimeType}');
       // The notification centre is available when push is disabled or unavailable.
     } finally {
       _registering = false;
@@ -144,10 +179,19 @@ class PushNotifications {
           },
         );
         _registeredToken = token;
+        _uploadRetry?.cancel();
+        _retrySeconds = 30;
         await _storage.write(key: _deviceKey, value: token);
         if (previous != null && previous != token) await _revoke(previous);
-      } catch (_) {
-        // Resume and token refresh can retry.
+      } catch (error) {
+        debugPrint('Ayubo device registration upload failed: ${error.runtimeType}');
+        _uploadRetry?.cancel();
+        if (user == _userId) {
+          _uploadRetry = Timer(Duration(seconds: _retrySeconds), () {
+            if (user == _userId) unawaited(_queueToken(token));
+          });
+          _retrySeconds = (_retrySeconds * 2).clamp(30, 300).toInt();
+        }
       }
     });
     return _deviceOperation;
@@ -155,6 +199,8 @@ class PushNotifications {
 
   Future<void> unregister() async {
     _session++;
+    _uploadRetry?.cancel();
+    _retrySeconds = 30;
     _userId = null;
     await _deviceOperation;
     try {

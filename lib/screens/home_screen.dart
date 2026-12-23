@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/cart_state.dart';
+import '../services/push_notifications.dart';
 import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_empty_state.dart';
@@ -55,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _user = widget.user;
 
     if (!_isGuest) {
+      PushNotifications.instance.register(_user!['id']);
       CartState.instance.refresh();
     }
 
@@ -86,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _user = widget.user;
 
       if (!_isGuest) {
+        PushNotifications.instance.register(_user!['id']);
         CartState.instance.refresh();
       } else {
         CartState.instance.clear();

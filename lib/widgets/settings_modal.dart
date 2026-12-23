@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_settings_provider.dart';
 import '../services/api_service.dart';
+import '../services/push_notifications.dart';
 import '../services/snackbar_service.dart';
 import '../theme/app_theme.dart';
 
@@ -62,6 +63,18 @@ void showAppSettingsModal(BuildContext context) {
                     ),
                   ],
                 ),
+                if (PushNotifications.instance.canOpenAndroidNotificationSettings)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: Text(currentLocale.languageCode == 'de'
+                        ? 'Benachrichtigungen auf dem Gerät'
+                        : 'Phone notifications'),
+                    subtitle: Text(currentLocale.languageCode == 'de'
+                        ? 'Systemeinstellungen für Einblendungen öffnen'
+                        : 'Open system settings for pop-up alerts'),
+                    onTap: PushNotifications.instance.openAndroidNotificationSettings,
+                  ),
                 const SizedBox(height: 12),
                 Divider(
                   color: isDark ? AppTheme.borderDark : AppTheme.borderLight,
