@@ -208,6 +208,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
   int _searchRequest = 0;
   int? _id;
   bool _all = true;
+  String _classification = 'promotional';
   bool _searching = false;
   bool _searchError = false;
   bool _searchDone = false;
@@ -222,6 +223,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
     if (row == null) return;
     _id = int.parse('${row['id']}');
     final payload = row['payload'] as Map;
+    _classification = payload['classification'] == 'service' ? 'service' : 'promotional';
     _fields[0].text = '${payload['title']['en']}';
     _fields[1].text = '${payload['message']['en']}';
     _fields[2].text = '${payload['title']['de']}';
@@ -339,7 +341,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
       if (send &&
           !await _confirm(
             l10n.adminNotificationConfirmSend,
-            '$audience\n\n${l10n.adminNotificationEnglish}\n${_fields[0].text}\n${_fields[1].text}\n\n${l10n.adminNotificationGerman}\n${_fields[2].text}\n${_fields[3].text}',
+            '$audience\n${_classification == 'service' ? (l10n.localeName.startsWith('de') ? 'Wichtige Servicemitteilung' : 'Important service announcement') : (l10n.localeName.startsWith('de') ? 'Werbung' : 'Promotional')}\n\n${l10n.adminNotificationEnglish}\n${_fields[0].text}\n${_fields[1].text}\n\n${l10n.adminNotificationGerman}\n${_fields[2].text}\n${_fields[3].text}',
             l10n.adminNotificationSend,
           )) {
         return;
@@ -358,6 +360,7 @@ class _CampaignEditorState extends State<_CampaignEditor> {
       } else {
         final body = {
           'audience': _all ? 'all' : 'specific',
+          'classification': _classification,
           'recipients': _all ? <int>[] : _recipients.keys.toList(),
           'title': {'en': _fields[0].text, 'de': _fields[2].text},
           'message': {'en': _fields[1].text, 'de': _fields[3].text},
@@ -420,6 +423,16 @@ class _CampaignEditorState extends State<_CampaignEditor> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            DropdownButtonFormField<String>(
+              initialValue: _classification,
+              decoration: InputDecoration(labelText: l10n.localeName.startsWith('de') ? 'Benachrichtigungsart' : 'Notification type'),
+              items: [
+                DropdownMenuItem(value: 'promotional', child: Text(l10n.localeName.startsWith('de') ? 'Werbung (Einwilligung erforderlich)' : 'Promotional (consent required)')),
+                DropdownMenuItem(value: 'service', child: Text(l10n.localeName.startsWith('de') ? 'Wichtige Servicemitteilung' : 'Important service announcement')),
+              ],
+              onChanged: enabled ? (value) => setState(() => _classification = value!) : null,
+            ),
+            const SizedBox(height: 16),
             DropdownButtonFormField<bool>(
               initialValue: _all,
               decoration: InputDecoration(
